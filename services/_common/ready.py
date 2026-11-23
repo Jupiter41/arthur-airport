@@ -57,6 +57,9 @@ async def readiness_response(checks: dict[str, CheckFn]) -> dict[str, object]:
     if os.getenv("ART_REQUIRE_BUILD_IDENTITY") == "1":
         from _common.build_identity import identity_ready
         checks = {**checks, "build_identity": identity_ready}
+    from _common.consumer_failures import policies, ready as consumer_inputs_ready
+    if policies:
+        checks = {**checks, "consumer_inputs": consumer_inputs_ready}
     results = await evaluate_readiness(checks)
     if all(results.values()):
         return {"status": "ready", **results}

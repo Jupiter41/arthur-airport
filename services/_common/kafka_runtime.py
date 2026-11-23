@@ -164,6 +164,9 @@ async def run_consumer_loop(
     bootstrap_tick: Callable[[dict], None] | None = None,
     commands_ready: Callable[[], bool] | None = None,
     timeout: float = 1.0,
+    failure_policy=None,
+    coalesce_ticks: bool = True,
+    after_batch=None,
 ) -> None:
     """Poll Kafka, dedup clock ticks, and dispatch each batch.
 
@@ -185,6 +188,12 @@ async def run_consumer_loop(
     available. Consumers must disable auto-commit. Separate command consumers and
     the financial/analysis adapters retain their specialized loops.
     """
+    if failure_policy is not None:
+        from _common.durable_consumer import run_durable_loop
+        await run_durable_loop(consumer, dispatch, should_run, health, failure_policy,
+            batch_size=batch_size, timeout=timeout, bootstrap_tick=bootstrap_tick,
+            commands_ready=commands_ready, coalesce_ticks=coalesce_ticks, after_batch=after_batch)
+        return
     import asyncio
     loop = asyncio.get_event_loop()
     deferred: list[dict] = []
@@ -220,7 +229,9 @@ async def run_consumer_loop(
                 if envelope.get("command_type") and commands_ready and not commands_ready():
                     deferred.append(envelope)
                     continue
+                attempts = 0
                 while True:
+                    attempts += 1
                     try:
                         await dispatch(envelope)
                         break
@@ -230,6 +241,8 @@ async def run_consumer_loop(
                             break
                         if not should_run():
                             return
+                        if attempts >= 3:
+                            raise RuntimeError("Durable failure policy required; input remains unacknowledged")
                         await asyncio.sleep(0.1)
             if manual_commit and not deferred:
                 await loop.run_in_executor(None, lambda: consumer.commit(asynchronous=False))

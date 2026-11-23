@@ -153,6 +153,7 @@ services:
           "incidents.commands:3:1"
           "cost.events:3:1"
           "sim.watermark:1:1"
+          "consumer.failures:1:1"
         )
         for entry in "$${topics[@]}"; do
           IFS=':' read -r topic partitions replication <<< "$$entry"

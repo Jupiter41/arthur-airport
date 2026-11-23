@@ -596,6 +596,7 @@ no graph/business entities are modified by quarantine.
 `ConsumerFailureAction` has a unique request ID, failure ID, actor/reason, action,
 state and result. `ConsumerFailureOutbox` has a unique stable event ID, group
 and JSON document. Failure/action changes and their outbox facts commit together.
-Outbox reads are indexed by group/id; each owner drains only its own records.
+A consumer-owned `ConsumerFailureRuntime` sequence orders transport facts.
+Outbox reads are indexed by group/sequence; each owner drains only its own records.
 See [ordered recovery](CONSUMER_RECOVERY.md) for acknowledgement, retry and health
 rules. Retained history has no automatic deletion policy.

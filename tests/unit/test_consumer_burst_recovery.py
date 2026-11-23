@@ -11,11 +11,20 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from tests.conftest import import_service_module
+from tests.unit.consumer_helpers import BrokerMetadata, memory_policy
 
 
 class Message:
     def __init__(self, event):
+        event.setdefault("payload", {})
+        if "event_type" in event:
+            event.setdefault("sim_time", event["payload"].get("sim_time", "2026-01-01T10:00:00"))
+            event.setdefault("event_id", "synthetic-"+event["sim_time"]+event["event_type"])
         self.event = event
+
+    def key(self): return None
+    def headers(self): return []
+    def timestamp(self): return (1, 123)
 
     def partition(self):
         return 0
@@ -30,6 +39,8 @@ class Message:
         return json.dumps(self.event).encode()
 
     def topic(self):
+        if self.event.get("command_type"):
+            return "passengers.commands"
         return "sim.clock" if self.event.get("event_type") == "SimClockTick" else "passengers.events"
 
 
@@ -40,7 +51,9 @@ def context(service, monkeypatch):
     metrics = ModuleType("metrics")
     metrics.__getattr__ = lambda name: MagicMock()
     monkeypatch.setitem(sys.modules, "metrics", metrics)
-    return importlib.import_module("kafka.consumer")
+    consumer = importlib.import_module("kafka.consumer")
+    memory_policy(monkeypatch, consumer)
+    return consumer
 
 
 @pytest.mark.parametrize("service", ["passenger", "baggage"])
@@ -53,11 +66,11 @@ def test_command_received_before_clock_is_retained_until_valid_tick(service, mon
     batches = [[Message(command)], [Message(tick)]]
     observed = []
 
-    class Broker:
+    class Broker(BrokerMetadata):
         def subscribe(self, topics):
             pass
 
-        def commit(self, asynchronous):
+        def commit(self, *, offsets, asynchronous):
             assert asynchronous is False
 
         def consume(self, *args, **kwargs):
@@ -91,7 +104,7 @@ def test_analysis_preserves_facts_and_receipts_but_evaluates_latest_tick(monkeyp
     receipt = {"event_type": "CommandExecuted", "payload": {"command_id": "synthetic-command"}}
     batches = [[Message(event) for event in [first, fact, latest, receipt]]]
 
-    class Broker:
+    class Broker(BrokerMetadata):
         def __init__(self, config):
             pass
 
@@ -133,11 +146,11 @@ def test_passenger_command_executes_while_fact_tick_is_waiting(monkeypatch):
         tick_started = asyncio.Event()
         command_done = asyncio.Event()
 
-        class Facts:
+        class Facts(BrokerMetadata):
             def subscribe(self, topics):
                 assert "passengers.commands" not in topics
 
-            def commit(self, asynchronous):
+            def commit(self, *, offsets, asynchronous):
                 assert asynchronous is False
 
             def consume(self, *args, **kwargs):
@@ -146,18 +159,19 @@ def test_passenger_command_executes_while_fact_tick_is_waiting(monkeypatch):
             def close(self):
                 closed.append("facts")
 
-        class Commands:
+        class Commands(BrokerMetadata):
             sent = False
 
             def subscribe(self, topics):
                 assert topics == ["passengers.commands"]
 
-            def poll(self, timeout):
+            def consume(self, *args, **kwargs):
                 if tick_started.is_set() and not self.sent:
                     self.sent = True
-                    return Message(command)
+                    return [Message(command)]
+                return []
 
-            def commit(self, message, asynchronous):
+            def commit(self, *, offsets, asynchronous):
                 assert command_done.is_set()
                 assert asynchronous is False
 
@@ -191,14 +205,14 @@ def test_passenger_command_waits_for_clock_and_retries_before_offset_commit(monk
     command = {"command_type": "OpenSecurityLane", "command_id": "retry-command"}
     calls = []
 
-    class Commands:
+    class Commands(BrokerMetadata):
         def subscribe(self, topics):
             pass
 
-        def poll(self, timeout):
-            return Message(command)
+        def consume(self, *args, **kwargs):
+            return [] if getattr(self, "paused", set()) else [Message(command)]
 
-        def commit(self, message, asynchronous):
+        def commit(self, *, offsets, asynchronous):
             calls.append("commit")
             consumer.stop_consumer()
 
@@ -233,7 +247,7 @@ def test_analysis_evaluates_on_a_sim_time_cadence(monkeypatch):
              for m in range(8)]
     batches = [[Message(t)] for t in ticks]
 
-    class Broker:
+    class Broker(BrokerMetadata):
         def __init__(self, config):
             pass
 

@@ -11,7 +11,6 @@ Consumes events from all domain topics to build an in-memory operational state:
 """
 
 import asyncio
-import json
 import logging
 import os
 from datetime import datetime
@@ -19,6 +18,9 @@ from typing import Awaitable, Callable
 
 from confluent_kafka import Consumer
 
+from _common import kafka_runtime
+from _common.consumer_failures import current_input
+from _common.durable_consumer import FailurePolicy
 from _common.consumer_health import ConsumerHealthTracker
 
 from models.domain import Bottleneck
@@ -36,7 +38,6 @@ from metrics import (
     bottlenecks_detected_total,
     autonomous_actions_total,
     consumer_lag,
-    envelope_invalid_total,
     anomaly_score,
     anomaly_status,
     anomaly_feature_zscore,
@@ -158,73 +159,43 @@ async def run_consumer() -> None:
 
     logger.info("Analysis consumer started, subscribed to: %s", TOPICS)
 
-    loop = asyncio.get_event_loop()
+    from db.neo4j import get_driver
+    latest_tick = None
+    seen = 0
+
+    async def dispatch(envelope: dict) -> None:
+        nonlocal latest_tick, seen
+        source = current_input.get()
+        seen += 1
+        if seen % YIELD_EVERY == 0:
+            await asyncio.sleep(0)
+        consumer_lag.labels(topic=source.topic).inc()
+        accepted = await _dispatch_event(envelope["event_type"], envelope["payload"], source.topic,
+            envelope, position=(source.partition, source.offset))
+        if envelope["event_type"] == "SimClockTick" and accepted is not False:
+            latest_tick = envelope["payload"]
+
+    async def evaluate() -> None:
+        nonlocal latest_tick
+        tick = latest_tick
+        latest_tick = None
+        if tick is None and state.sim_time is not None:
+            tick = {"sim_time": state.sim_time.isoformat()}
+        at = _tick_time(tick)
+        if tick is not None and evaluation_due(at):
+            await _on_tick(tick)
+            # Advance the cadence only after success, including recovery retries.
+            _last_evaluated["sim_time"] = at
 
     try:
-        while _running:
-            msgs = await loop.run_in_executor(None, lambda: _consumer.consume(num_messages=5000, timeout=0.1))
-            latest_tick = None
-
-            for index, msg in enumerate(msgs):
-                if index and index % YIELD_EVERY == 0:
-                    await asyncio.sleep(0)
-                if msg.error():
-                    logger.warning("Consumer error: %s", msg.error())
-                    continue
-
-                try:
-                    envelope = json.loads(msg.value().decode("utf-8"))
-                except Exception:
-                    envelope_invalid_total.inc()
-                    continue
-
-                event_type = envelope.get("event_type", "")
-                payload = envelope.get("payload", {})
-                topic = msg.topic()
-
-                consumer_lag.labels(topic=topic).inc()
-
-                # Route to state handler
-                while _running:
-                    try:
-                        accepted = await _dispatch_event(event_type, payload, topic, envelope,
-                            position=(msg.partition(), msg.offset()))
-                        break
-                    except Exception:
-                        logger.exception("Analysis input failed; retrying before offset commit")
-                        await asyncio.sleep(1)
-                if not _running:
-                    break
-                if event_type == "SimClockTick" and accepted is not False:
-                    latest_tick = payload
-
-            # Evaluate the latest operational view once after catching up facts.
-            # Per-entity events and receipts above are never sampled or skipped.
-            if latest_tick is None and msgs and state.sim_time is not None:
-                latest_tick = {"sim_time": state.sim_time.isoformat()}
-            tick_time = _tick_time(latest_tick)
-            if latest_tick is not None and not evaluation_due(tick_time):
-                latest_tick = None
-            if latest_tick is not None:
-                _last_evaluated["sim_time"] = tick_time
-                while _running:
-                    try:
-                        await _on_tick(latest_tick)
-                        break
-                    except Exception:
-                        logger.exception("Analysis evaluation failed; durable proposals retained")
-                        await asyncio.sleep(1)
-            if _running and msgs:
-                await loop.run_in_executor(None, lambda: _consumer.commit(asynchronous=False))
-            _consumer_health.mark_message()
-
-    except Exception:
-        logger.exception("Consumer fatal error")
+        await kafka_runtime.run_consumer_loop(
+            _consumer, dispatch, lambda: _running, _consumer_health,
+            failure_policy=FailurePolicy("analysis-svc", "analysis-service", get_driver),
+            manual_commit=True, coalesce_ticks=False, after_batch=evaluate,
+            batch_size=5000, timeout=0.1,
+        )
     finally:
         _running = False
-        if _consumer:
-            _consumer.close()
-            logger.info("Analysis consumer closed")
 
 
 async def _dispatch_event(
@@ -238,8 +209,8 @@ async def _dispatch_event(
         try:
             tick = proposal_store.ActionClock.model_validate(payload).model_dump(mode="json")
         except ValidationError:
-            logger.warning("Invalid simulation tick rejected")
-            return False
+            logger.warning("Invalid simulation tick retained by failure policy")
+            raise
         if topic != "sim.clock" or position is None:
             return False
         if not await proposal_store.save_clock(tick, position):

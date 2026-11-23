@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Callable, Awaitable
 
 from _common import kafka_runtime
+from _common.durable_consumer import FailurePolicy
 from _common import outbox as outbox_common
 from _common.idempotency import IdempotencyTracker
 from _common.command_store import load_receipt_in_tx, save_receipt_in_tx
@@ -332,6 +333,7 @@ def _bootstrap_clock(envelope: dict) -> None:
 
 async def run_consumer() -> None:
     """Main consumer loop — runs as background asyncio task."""
+    from db.neo4j import get_driver
     global _consumer, _consumer_running
     from _common.seed_requests import apply_pending
     await apply_pending("flight", get_driver)
@@ -342,6 +344,7 @@ async def run_consumer() -> None:
     try:
         await kafka_runtime.run_consumer_loop(
             _consumer, _dispatch, lambda: _consumer_running, _consumer_health,
+            failure_policy=FailurePolicy("flight-svc", "flight-service", get_driver),
             manual_commit=True, bootstrap_tick=_bootstrap_clock,
             commands_ready=lambda: _state.sim_time is not None,
         )

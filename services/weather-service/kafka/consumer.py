@@ -17,6 +17,7 @@ from uuid import uuid4
 from confluent_kafka import Consumer
 
 from _common import kafka_runtime
+from _common.durable_consumer import FailurePolicy
 from _common.consumer_health import ConsumerHealthTracker
 from _common.data_sources import DataSourceRegistry, SimulatedSourceAdapter, SourceHealth
 from _common.airport_config import load_airport_runtime_config
@@ -631,7 +632,7 @@ def _make_consumer() -> Consumer:
         "bootstrap.servers": os.getenv("KAFKA_BROKERS", "kafka:9092"),
         "group.id": "weather-svc",
         "auto.offset.reset": "latest",
-        "enable.auto.commit": True,
+        "enable.auto.commit": False,
         "session.timeout.ms": 10000,
     })
 
@@ -684,6 +685,7 @@ _TOPICS = ["sim.clock"]
 
 async def run_consumer() -> None:
     """Main consumer loop — runs as a background asyncio task."""
+    from db.neo4j import get_driver
     global _consumer, _consumer_running
     await _state.initialize_from_neo4j()
     _consumer = _make_consumer()
@@ -693,6 +695,7 @@ async def run_consumer() -> None:
     try:
         await kafka_runtime.run_consumer_loop(
             _consumer, _dispatch, lambda: _consumer_running, _consumer_health,
+            failure_policy=FailurePolicy("weather-svc", "weather-service", get_driver), manual_commit=True,
         )
     finally:
         _consumer_running = False

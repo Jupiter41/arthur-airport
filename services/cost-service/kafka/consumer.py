@@ -1,7 +1,5 @@
 """Kafka consumer for cost-service — subscribes to domain events and triggers cost calculations."""
 
-import asyncio
-import json
 import os
 from copy import deepcopy
 from datetime import datetime
@@ -9,6 +7,8 @@ from datetime import datetime
 import structlog
 from confluent_kafka import Consumer
 
+from _common import kafka_runtime
+from _common.durable_consumer import FailurePolicy
 from _common.consumer_health import ConsumerHealthTracker
 from services import ledger
 
@@ -114,46 +114,15 @@ async def run_consumer() -> None:
     _running = True
     logger.info("kafka consumer started", topics=TOPICS, group="cost-service")
 
-    loop = asyncio.get_event_loop()
+    from db.neo4j import get_driver
     try:
-        while _running:
-            messages = await loop.run_in_executor(None, lambda: _consumer.consume(500, timeout=0.1))
-            if not messages:
-                continue
-            for msg in messages:
-                if not _running:
-                    break
-                if msg.error():
-                    logger.warning("kafka consumer error", error=str(msg.error()))
-                    continue
-                try:
-                    envelope = json.loads(msg.value().decode("utf-8"))
-                    if isinstance(envelope, dict) and envelope.get("event_type") not in HANDLED_EVENTS:
-                        # Filter before schema validation: unhandled facts are
-                        # acknowledged with the batch and never validated.
-                        _consumer_health.mark_message()
-                        continue
-                    if isinstance(envelope, dict) and not envelope.get("event_id"):
-                        envelope["event_id"] = f"kafka:{msg.topic()}:{msg.partition()}:{msg.offset()}"
-                    ledger.FinancialEnvelope.model_validate(envelope)
-                except (ValueError, UnicodeError) as exc:
-                    logger.warning("bad financial message", error=str(exc))
-                    continue
-                while _running:
-                    try:
-                        await process_envelope(envelope)
-                    except Exception:
-                        logger.exception("financial transaction failed; retrying", event_id=envelope["event_id"])
-                        await asyncio.sleep(1)
-                        continue
-                    _consumer_health.mark_message()
-                    break
-            if _running:
-                # All fetched positions are safe only after the entire batch.
-                await loop.run_in_executor(None, lambda: _consumer.commit(asynchronous=False))
+        await kafka_runtime.run_consumer_loop(
+            _consumer, process_envelope, lambda: _running, _consumer_health,
+            failure_policy=FailurePolicy("cost-service", "cost-service", get_driver),
+            manual_commit=True, coalesce_ticks=False, batch_size=500, timeout=0.1,
+        )
     finally:
         _running = False
-        _consumer.close()
         _consumer = None
 
 

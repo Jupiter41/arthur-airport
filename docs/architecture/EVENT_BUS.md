@@ -41,6 +41,7 @@ entity transitions still advance only on `SimClockTick`.
 | `passengers.commands`  | api-gateway, analysis-service | passenger-service                                                           | 1h        |
 | `baggage.commands`     | api-gateway, analysis-service | baggage-service                                                             | 1h        |
 | `incidents.commands`   | api-gateway, analysis-service | incident-service                                                            | 1h        |
+| `consumer.failures` | all covered Python consumers | operator/monitoring subscribers | 7d or broker byte bound |
 | `cost.events`          | cost-service                 | api-gateway                                                                  | 7 days    |
 | `analysis.events`      | analysis-service             | api-gateway                                                                  | 7 days    |
 | `sim.watermark`        | flight-, passenger-, baggage-service | sim-orchestrator (`TickProcessed`, `OwnerHeartbeat`, `OwnerStopped`, RC4) | 1h        |

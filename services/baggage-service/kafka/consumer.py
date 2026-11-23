@@ -9,6 +9,7 @@ from _common.transaction_scope import catch_up_times, current as current_tick, r
 from _common.checkpoint import SnapshotCodec
 from services.conveyor import TransitBag, ZoneState
 from _common import kafka_runtime
+from _common.durable_consumer import FailurePolicy
 import logging
 import os
 from copy import deepcopy
@@ -221,6 +222,7 @@ def _bootstrap_clock(envelope: dict) -> None:
 async def run_consumer() -> None:
     """Main consumer loop — runs as background asyncio task."""
     _state = current_tick.get().state if current_tick.get() else globals()["_state"]
+    from db.neo4j import get_driver
     global _consumer, _consumer_running
 
     from _common.seed_requests import apply_pending
@@ -236,6 +238,7 @@ async def run_consumer() -> None:
     try:
         await kafka_runtime.run_consumer_loop(
             _consumer, _dispatch, lambda: _consumer_running, _consumer_health,
+            failure_policy=FailurePolicy("bag-svc", "baggage-service", get_driver),
             batch_size=5000, timeout=0.1, manual_commit=True,
             bootstrap_tick=_bootstrap_clock,
             commands_ready=lambda: _state.sim_time is not None,

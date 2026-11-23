@@ -12,7 +12,7 @@ from _common.transaction_scope import catch_up_times, current as current_tick, r
 from _common.checkpoint import SnapshotCodec
 from services.security import SecurityCheckpoint
 from _common import kafka_runtime
-import json
+from _common.durable_consumer import FailurePolicy
 import logging
 import os
 from dataclasses import dataclass, field
@@ -432,40 +432,15 @@ async def _run_command_consumer() -> None:
     global _consumer_running
     consumer = _make_command_consumer()
     consumer.subscribe(["passengers.commands"])
-    loop = asyncio.get_running_loop()
     try:
-        while _consumer_running:
-            message = await loop.run_in_executor(None, consumer.poll, 0.1)
-            if message is None or message.error():
-                continue
-            try:
-                envelope = json.loads(message.value().decode("utf-8"))
-                if (not isinstance(envelope, dict)
-                        or not isinstance(envelope.get("command_id"), str)
-                        or not envelope["command_id"]):
-                    raise ValueError("command_id is required")
-            except (ValueError, UnicodeError):
-                logger.warning("Invalid command envelope", exc_info=True)
-            else:
-                while _consumer_running:
-                    if _state.sim_time is None:
-                        await asyncio.sleep(0.1)
-                        continue
-                    try:
-                        await _handle_command(envelope)
-                    except Exception:
-                        logger.exception("Command handling failed; retrying %s", envelope["command_id"])
-                        await asyncio.sleep(0.1)
-                        continue
-                    break
-                if not _consumer_running:
-                    break  # Never acknowledge an unfinished command on shutdown.
-            await loop.run_in_executor(
-                None, lambda: consumer.commit(message=message, asynchronous=False),
-            )
+        await kafka_runtime.run_consumer_loop(
+            consumer, _handle_command, lambda: _consumer_running, _consumer_health,
+            failure_policy=FailurePolicy("pax-commands-svc", "passenger-service", get_driver),
+            manual_commit=True, commands_ready=lambda: _state.sim_time is not None,
+            batch_size=200, timeout=0.1,
+        )
     finally:
         _consumer_running = False
-        consumer.close()
 
 
 def _bootstrap_clock(envelope: dict) -> None:
@@ -480,6 +455,7 @@ def _bootstrap_clock(envelope: dict) -> None:
 async def run_consumer() -> None:
     """Main consumer loop — runs as background asyncio task."""
     _state = current_tick.get().state if current_tick.get() else globals()["_state"]
+    from db.neo4j import get_driver
     global _consumer, _consumer_running
 
     from _common.seed_requests import apply_pending
@@ -504,6 +480,7 @@ async def run_consumer() -> None:
     try:
         await kafka_runtime.run_consumer_loop(
             _consumer, _dispatch, lambda: _consumer_running, _consumer_health,
+            failure_policy=FailurePolicy("pax-svc", "passenger-service", get_driver),
             batch_size=5000, timeout=0.1, manual_commit=True,
             bootstrap_tick=_bootstrap_clock,
             commands_ready=lambda: _state.sim_time is not None,

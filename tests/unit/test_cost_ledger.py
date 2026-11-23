@@ -264,9 +264,15 @@ def test_late_fact_is_charged_to_its_day_without_rewinding_current_summary(cost_
 def test_consumer_retries_before_batch_commit_and_never_commits_unfinished_batch(cost_ctx, monkeypatch, abort):
     consumer, _, _, driver = cost_ctx
     event = departed("")  # Broker position supplies stable identity.
+    from tests.unit.consumer_helpers import BrokerMetadata, memory_policy
+    memory_policy(monkeypatch, consumer)
     committed, attempts = [], []
 
     class Message:
+        def key(self): return None
+        def headers(self): return []
+        def timestamp(self): return (1, 123)
+
         def error(self):
             return None
 
@@ -282,7 +288,7 @@ def test_consumer_retries_before_batch_commit_and_never_commits_unfinished_batch
         def offset(self):
             return 42
 
-    class Broker:
+    class Broker(BrokerMetadata):
         fetched = False
 
         def subscribe(self, topics):
@@ -295,7 +301,8 @@ def test_consumer_retries_before_batch_commit_and_never_commits_unfinished_batch
             self.fetched = True
             return [Message(), Message()]
 
-        def commit(self, asynchronous):
+        def commit(self, *, offsets, asynchronous):
+            assert [(p.topic,p.partition,p.offset) for p in offsets] == [("flights.events",1,43)]
             assert len(driver.db["cost"]) == 3
             assert driver.db["inbox"] == {"kafka:flights.events:1:42"}
             committed.append(True)

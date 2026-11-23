@@ -6,7 +6,7 @@ TOPICS = (
     "sim.clock", "flights.events", "flights.schedule", "passengers.events",
     "baggage.events", "weather.events", "incidents.events", "incidents.alerts",
     "incidents.inject", "ground.events", "analysis.events", "cost.events",
-    "flights.commands", "passengers.commands", "baggage.commands",
+    "consumer.failures", "flights.commands", "passengers.commands", "baggage.commands",
 )
 admin = AdminClient({"bootstrap.servers": "kafka:9092"})
 futures = admin.create_topics([NewTopic(topic, 1, 1) for topic in TOPICS], request_timeout=30)

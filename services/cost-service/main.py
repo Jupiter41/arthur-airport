@@ -12,6 +12,7 @@ from pathlib import Path
 
 import structlog
 from _common.build_identity import install_build_identity
+from _common.failure_routes import install_failure_routes
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -145,6 +146,7 @@ app = FastAPI(
 
 # Prometheus metrics
 install_build_identity(app, "cost-service")
+install_failure_routes(app, "cost-service")
 
 Instrumentator().instrument(app).expose(app)
 
@@ -157,14 +159,17 @@ app.include_router(carbon_router)
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "cost-service"}
+    from kafka.consumer import get_consumer_health
+    return {"status": "ok", "service": "cost-service", "consumer": get_consumer_health()}
 
 
 @app.get("/ready")
 async def ready():
     from _common.ready import readiness_response
 
+    from kafka.consumer import is_consumer_running
     return await readiness_response({
+        "consumer": is_consumer_running,
         "neo4j": check_neo4j,
         "kafka": check_kafka,
     })

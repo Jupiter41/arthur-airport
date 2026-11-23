@@ -4,6 +4,7 @@ import logging
 from contextlib import asynccontextmanager, suppress
 
 from _common.build_identity import install_build_identity
+from _common.failure_routes import install_failure_routes
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -172,6 +173,7 @@ from _common._tracing import init_tracing  # noqa: E402
 init_tracing(app, "baggage-service")
 
 install_build_identity(app, "baggage-service")
+install_failure_routes(app, "baggage-service")
 
 Instrumentator().instrument(app).expose(app)
 

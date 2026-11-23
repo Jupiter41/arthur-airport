@@ -7,6 +7,10 @@ and optional orchestrator network overlay are separate read-only projections.
 
 ## Delivery and ordering
 
+Production adapters always configure the durable policy. Unconfigured manual
+helper callers fail closed after three attempts; they cannot retry forever or
+acknowledge a failure without storage.
+
 All covered consumers disable automatic commits and commit explicit safe offsets
 per partition, once per batch. A failed input is never acknowledged before its
 complete raw broker record and quarantine alert have committed to Neo4j. Losing

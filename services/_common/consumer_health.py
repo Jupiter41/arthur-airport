@@ -55,7 +55,10 @@ class ConsumerHealthTracker:
     def status(self) -> dict:
         """Return a dict suitable for inclusion in health/ready responses."""
         age = self.last_message_age_seconds
+        from _common.consumer_failures import health_snapshot
+        failures = health_snapshot()
         return {
+            **({"failures": failures} if failures else {}),
             "last_message_age_seconds": round(age, 1) if age is not None else None,
             "messages_processed": self._messages_processed,
         }
