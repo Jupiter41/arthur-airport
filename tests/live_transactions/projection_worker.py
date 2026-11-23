@@ -135,20 +135,25 @@ async def main():
         client = observer(["passengers.events", "baggage.events", "ground.events"], earliest=True)
         expected = {"SecurityQueueUpdated", "BaggageZoneSnapshot", "GroundVehicleSnapshot"}
         found = {}
+        pending = set(ARGS["expected_ids"])
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             message = client.poll(0.2)
             if message is None:
-                if expected <= found.keys():
+                if not pending:
                     break
                 continue
             if message.error():
                 continue
             doc = json.loads(message.value())
-            if doc["event_type"] in expected:
+            # Earlier cases publish snapshots at the same simulation minute.
+            # Compare this case's committed cohort, independent of partition order.
+            if doc.get("event_id") in pending and doc["event_type"] in expected:
+                pending.remove(doc["event_id"])
                 found[doc["event_type"]] = doc["payload"]
                 await _dispatch_event(doc["event_type"], doc["payload"], message.topic(), doc)
         client.close()
+        assert not pending, pending
         assert expected <= found.keys(), found.keys()
         assert {"sa_queue_depth", "frozen"} <= found["SecurityQueueUpdated"].keys()
         from services.state import OperationalState

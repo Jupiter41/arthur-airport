@@ -71,13 +71,17 @@ def test_new_offset_rewind_empty_reconciliation_and_old_clock_fencing(discovery)
 @pytest.mark.parametrize("speed", ["REALTIME", "BULK"])
 def test_actual_owner_snapshots_reach_analysis_without_sampled_drift(speed):
     worker("flight", "seed", auxiliary=True)
-    worker("flight", "tick", auxiliary=True, speed=speed)
+    snapshots = [worker("flight", "tick", auxiliary=True, speed=speed)]
     worker("flight", "delivery")
-    worker("passenger", "tick", speed=speed)
+    snapshots.append(worker("passenger", "tick", speed=speed))
     worker("passenger", "delivery")
-    worker("baggage", "tick", speed=speed)
+    snapshots.append(worker("baggage", "tick", speed=speed))
     worker("baggage", "delivery")
-    projection("owner-contract")
+    kinds = {"SecurityQueueUpdated", "BaggageZoneSnapshot", "GroundVehicleSnapshot"}
+    expected_ids = [fact["id"] for snapshot in snapshots for fact in snapshot["facts"]
+                    if json.loads(fact["document"])["event_type"] in kinds]
+    assert expected_ids
+    projection("owner-contract", expected_ids=expected_ids)
 
 
 @pytest.mark.parametrize("owner", ["flight", "passenger", "baggage"])
