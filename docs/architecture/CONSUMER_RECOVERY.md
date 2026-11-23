@@ -76,7 +76,8 @@ failure bytes/audit history independently of Kafka retention.
 Events are `ConsumerInputQuarantined`, `ConsumerRecoveryRequested`,
 `ConsumerInputRecovered`, `ConsumerInputRejected`, and `ConsumerRetryFailed`.
 Their envelope identifies the service and original group/topic/partition/offset;
-source `sim_time` is retained when parseable and is **null for malformed input**.
+source `sim_time` is retained when parseable and is **null when no valid source
+timestamp can be extracted**.
 These are transport/administrative facts, not domain transitions. Wall time is
 used only for transport backoff, inspection timestamps and alert production.
 No source simulation timestamp is invented.

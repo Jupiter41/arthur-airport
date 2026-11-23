@@ -1,0 +1,2 @@
+Checking /rules/alerts.yml
+  SUCCESS: 13 rules found

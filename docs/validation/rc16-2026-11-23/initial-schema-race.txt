@@ -1,0 +1,136 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.0.3, pluggy-1.6.0 -- /home/chevallier/Documents/dev/PERSOS/arthur-airport/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/chevallier/Documents/dev/PERSOS/arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.12.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 8 items / 7 deselected / 1 selected
+
+tests/live_transactions/test_rc16_failures.py::test_independent_consumers_initialize_shared_failure_schema_concurrently FAILED [100%]
+
+=================================== FAILURES ===================================
+___ test_independent_consumers_initialize_shared_failure_schema_concurrently ___
+tests/live_transactions/test_rc16_failures.py:130: in test_independent_consumers_initialize_shared_failure_schema_concurrently
+    results = list(pool.map(lambda _: worker("initialize"), range(6)))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/concurrent/futures/_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/concurrent/futures/_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/concurrent/futures/_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/concurrent/futures/_base.py:401: in __get_result
+    raise self._exception
+/usr/lib/python3.12/concurrent/futures/thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/live_transactions/test_rc16_failures.py:130: in <lambda>
+    results = list(pool.map(lambda _: worker("initialize"), range(6)))
+                                      ^^^^^^^^^^^^^^^^^^^^
+tests/live_transactions/test_rc16_failures.py:23: in worker
+    assert result.returncode == code, result.stdout + result.stderr
+E   AssertionError:  Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Creating
+E      Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Created
+E     Traceback (most recent call last):
+E       File "/g1-tests/rc16_worker.py", line 236, in <module>
+E         asyncio.run(main())
+E       File "/usr/local/lib/python3.11/asyncio/runners.py", line 190, in run
+E         return runner.run(main)
+E                ^^^^^^^^^^^^^^^^
+E       File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run
+E         return self._loop.run_until_complete(task)
+E                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+E         return future.result()
+E                ^^^^^^^^^^^^^^^
+E       File "/g1-tests/rc16_worker.py", line 50, in main
+E         await store.initialize()
+E       File "/app/_common/consumer_failures.py", line 116, in initialize
+E         await session.execute_write(create)
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 754, in execute_write
+E         return await self._run_transaction(
+E                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 577, in _run_transaction
+E         result = await transaction_function(tx, *args, **kwargs)
+E                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       File "/app/_common/consumer_failures.py", line 113, in create
+E         await (await tx.run(statement)).consume()
+E                ^^^^^^^^^^^^^^^^^^^^^^^
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/transaction.py", line 201, in run
+E         await result._tx_ready_run(query, parameters)
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 180, in _tx_ready_run
+E         await self._run(query, parameters, None, None, None, None, None, None)
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 240, in _run
+E         await self._attach()
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 441, in _attach
+E         await self._connection.fetch_message()
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 204, in inner
+E         await coroutine_func(*args, **kwargs)
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt.py", line 868, in fetch_message
+E         res = await self._process_message(tag, fields)
+E               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt5.py", line 1202, in _process_message
+E         await response.on_failure(summary_metadata or {})
+E       File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 263, in on_failure
+E         raise self._hydrate_error(metadata)
+E     neo4j.exceptions.ClientError: {neo4j_code: Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists} {message: An equivalent index already exists, 'Index( id=49, name='consumer_failure_open', type='RANGE', schema=(:ConsumerFailure {consumer_group, status}), indexProvider='range-1.0' )'.} {gql_status: 50N42} {gql_status_description: error: general processing exception - unexpected error. Unexpected error has occurred. See debug log for details.}
+E
+E
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['docker', 'compose', 'run', '--rm', '-T', '--no-deps', '-v', '/home/chevallier/Documents/dev/PERSOS/arthur-airport/tests/live_transactions:/g1-tests:ro', 'passenger-service', 'python', '/g1-tests/rc16_worker.py'], returncode=1, stdout='', stderr=' Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Creating \n Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Created \nTraceback (most recent call last):\n  File "/g1-tests/rc16_worker.py", line 236, in <module>\n    asyncio.run(main())\n  File "/usr/local/lib/python3.11/asyncio/runners.py", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\n  File "/g1-tests/rc16_worker.py", line 50, in main\n    await store.initialize()\n  File "/app/_common/consumer_failures.py", line 116, in initialize\n    await session.execute_write(create)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 754, in execute_write\n    return await self._run_transaction(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 577, in _run_transaction\n    result = await transaction_function(tx, *args, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/app/_common/consumer_failures.py", line 113, in create\n    await (await tx.run(statement)).consume()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/transaction.py", line 201, in run\n    await result._tx_ready_run(query, parameters)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 180, in _tx_ready_run\n    await self._run(query, parameters, None, None, None, None, None, None)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 240, in _run\n    await self._attach()\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 441, in _attach\n    await self._connection.fetch_message()\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 204, in inner\n    await coroutine_func(*args, **kwargs)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt.py", line 868, in fetch_message\n    res = await self._process_message(tag, fields)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt5.py", line 1202, in _process_message\n    await response.on_failure(summary_metadata or {})\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 263, in on_failure\n    raise self._hydrate_error(metadata)\nneo4j.exceptions.ClientError: {neo4j_code: Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists} {message: An equivalent index already exists, \'Index( id=49, name=\'consumer_failure_open\', type=\'RANGE\', schema=(:ConsumerFailure {consumer_group, status}), indexProvider=\'range-1.0\' )\'.} {gql_status: 50N42} {gql_status_description: error: general processing exception - unexpected error. Unexpected error has occurred. See debug log for details.}\n\n').returncode
+------------------- generated xml file: /tmp/rc16-schema.xml -------------------
+=========================== short test summary info ============================
+FAILED tests/live_transactions/test_rc16_failures.py::test_independent_consumers_initialize_shared_failure_schema_concurrently - AssertionError:  Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Creating
+   Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Created
+  Traceback (most recent call last):
+    File "/g1-tests/rc16_worker.py", line 236, in <module>
+      asyncio.run(main())
+    File "/usr/local/lib/python3.11/asyncio/runners.py", line 190, in run
+      return runner.run(main)
+             ^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run
+      return self._loop.run_until_complete(task)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+      return future.result()
+             ^^^^^^^^^^^^^^^
+    File "/g1-tests/rc16_worker.py", line 50, in main
+      await store.initialize()
+    File "/app/_common/consumer_failures.py", line 116, in initialize
+      await session.execute_write(create)
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 754, in execute_write
+      return await self._run_transaction(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 577, in _run_transaction
+      result = await transaction_function(tx, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/app/_common/consumer_failures.py", line 113, in create
+      await (await tx.run(statement)).consume()
+             ^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/transaction.py", line 201, in run
+      await result._tx_ready_run(query, parameters)
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 180, in _tx_ready_run
+      await self._run(query, parameters, None, None, None, None, None, None)
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 240, in _run
+      await self._attach()
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 441, in _attach
+      await self._connection.fetch_message()
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 204, in inner
+      await coroutine_func(*args, **kwargs)
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt.py", line 868, in fetch_message
+      res = await self._process_message(tag, fields)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt5.py", line 1202, in _process_message
+      await response.on_failure(summary_metadata or {})
+    File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 263, in on_failure
+      raise self._hydrate_error(metadata)
+  neo4j.exceptions.ClientError: {neo4j_code: Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists} {message: An equivalent index already exists, 'Index( id=49, name='consumer_failure_open', type='RANGE', schema=(:ConsumerFailure {consumer_group, status}), indexProvider='range-1.0' )'.} {gql_status: 50N42} {gql_status_description: error: general processing exception - unexpected error. Unexpected error has occurred. See debug log for details.}
+
+
+assert 1 == 0
+ +  where 1 = CompletedProcess(args=['docker', 'compose', 'run', '--rm', '-T', '--no-deps', '-v', '/home/chevallier/Documents/dev/PERSOS/arthur-airport/tests/live_transactions:/g1-tests:ro', 'passenger-service', 'python', '/g1-tests/rc16_worker.py'], returncode=1, stdout='', stderr=' Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Creating \n Container art-rc16-g1-passenger-service-run-c1a1a4167ebe Created \nTraceback (most recent call last):\n  File "/g1-tests/rc16_worker.py", line 236, in <module>\n    asyncio.run(main())\n  File "/usr/local/lib/python3.11/asyncio/runners.py", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\n  File "/g1-tests/rc16_worker.py", line 50, in main\n    await store.initialize()\n  File "/app/_common/consumer_failures.py", line 116, in initialize\n    await session.execute_write(create)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 754, in execute_write\n    return await self._run_transaction(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/session.py", line 577, in _run_transaction\n    result = await transaction_function(tx, *args, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/app/_common/consumer_failures.py", line 113, in create\n    await (await tx.run(statement)).consume()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/transaction.py", line 201, in run\n    await result._tx_ready_run(query, parameters)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 180, in _tx_ready_run\n    await self._run(query, parameters, None, None, None, None, None, None)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 240, in _run\n    await self._attach()\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/work/result.py", line 441, in _attach\n    await self._connection.fetch_message()\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 204, in inner\n    await coroutine_func(*args, **kwargs)\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt.py", line 868, in fetch_message\n    res = await self._process_message(tag, fields)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_bolt5.py", line 1202, in _process_message\n    await response.on_failure(summary_metadata or {})\n  File "/usr/local/lib/python3.11/site-packages/neo4j/_async/io/_common.py", line 263, in on_failure\n    raise self._hydrate_error(metadata)\nneo4j.exceptions.ClientError: {neo4j_code: Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists} {message: An equivalent index already exists, \'Index( id=49, name=\'consumer_failure_open\', type=\'RANGE\', schema=(:ConsumerFailure {consumer_group, status}), indexProvider=\'range-1.0\' )\'.} {gql_status: 50N42} {gql_status_description: error: general processing exception - unexpected error. Unexpected error has occurred. See debug log for details.}\n\n').returncode
+======================= 1 failed, 7 deselected in 18.53s =======================

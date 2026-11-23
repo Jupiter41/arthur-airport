@@ -1,0 +1,52 @@
+services:
+  neo4j:
+    ports: !override
+      - "127.0.0.1:47474:7474"
+      - "127.0.0.1:47687:7687"
+  kafka:
+    ports: !override
+      - "127.0.0.1:49092:9092"
+  dashboard:
+    ports: !override
+      - "127.0.0.1:15173:5173"
+    image: arthur-airport-dashboard:1ea920c0ad22-fb722e2c46f9
+  api-gateway:
+    ports: !override
+      - "127.0.0.1:13000:3000"
+    image: arthur-airport-api-gateway:1ea920c0ad22-89e0f720656e
+  flight-service:
+    ports: !override
+      - "127.0.0.1:18001:8001"
+    image: arthur-airport-flight-service:1ea920c0ad22-38658a680ccb
+  passenger-service:
+    ports: !override
+      - "127.0.0.1:18002:8002"
+    image: arthur-airport-passenger-service:1ea920c0ad22-3bf9b7782b79
+  baggage-service:
+    ports: !override
+      - "127.0.0.1:18003:8003"
+    image: arthur-airport-baggage-service:1ea920c0ad22-d351ad898ded
+  weather-service:
+    ports: !override
+      - "127.0.0.1:18004:8004"
+    image: arthur-airport-weather-service:1ea920c0ad22-6636cb6fb386
+  incident-service:
+    ports: !override
+      - "127.0.0.1:18005:8005"
+    image: arthur-airport-incident-service:1ea920c0ad22-a2e679e4775f
+  sim-orchestrator:
+    ports: !override
+      - "127.0.0.1:18006:8006"
+    image: arthur-airport-sim-orchestrator:1ea920c0ad22-833182aa04f1
+  analysis-service:
+    ports: !override
+      - "127.0.0.1:18007:8007"
+    image: arthur-airport-analysis-service:1ea920c0ad22-5fba0255b998
+  cost-service:
+    ports: !override
+      - "127.0.0.1:18008:8008"
+    image: arthur-airport-cost-service:1ea920c0ad22-be571c3d125c
+  planning-service:
+    ports: !override
+      - "127.0.0.1:18009:8009"
+    image: arthur-airport-planning-service:1ea920c0ad22-7a364dd9489b

@@ -1,0 +1,19 @@
+{
+  "failures": [],
+  "consumer_groups": {
+    "pax-svc": {
+      "initialized": true,
+      "quarantined": 0,
+      "pending_alerts": 0,
+      "degraded": false,
+      "blocked_partitions": []
+    },
+    "pax-commands-svc": {
+      "initialized": true,
+      "quarantined": 0,
+      "pending_alerts": 0,
+      "degraded": false,
+      "blocked_partitions": []
+    }
+  }
+}

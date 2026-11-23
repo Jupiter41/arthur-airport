@@ -1,0 +1,11 @@
+{
+  "weather-service": {
+    "WEATHER_SOURCE": "simulated"
+  },
+  "passenger-service": {
+    "PASSENGER_SOURCE": "simulation"
+  },
+  "sim-orchestrator": {
+    "INCIDENT_SOURCE": "simulated"
+  }
+}

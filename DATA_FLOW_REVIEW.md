@@ -3,13 +3,22 @@
 Review date: 2026-11-16 · Reviewed commit: `1e7b16d` (main, clean)
 Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously for about 23 simulated days at 60× (sim day 23–24, 2024-07-07 → 07-08).
 
+> **RC16 closed — 2026-11-23.** Covered Python consumers now use bounded retries,
+> durable lossless quarantine, explicit ordered acknowledgements and audited recovery.
+> Valid domain/financial facts require repair and retry. Internal recovery APIs,
+> readiness, metrics and transport alerts expose blocked work. Crash/replay,
+> partition ordering, financial deduplication and concurrent startup checks pass.
+> 1,514 unit, 143 integration and 69 independent transaction tests pass with zero skips;
+> all eleven immutable images are verified after restart.
+> [Closure evidence](docs/validation/rc16-2026-11-23/README.md). RC17–RC20 remain open.
+
 > **RC15 closed — 2026-11-23.** Mandatory gates now execute built owner images,
 > require every integration check, and identify snapshot cohorts by committed fact IDs.
 > The built-stack gate exposed and fixed a passenger restart bottleneck: covered scans
 > are filtered and missing observations recover in bounded atomic batches.
 > 1,499 unit, 142 integration and 61 independent transaction tests pass with zero skips;
 > gateway/dashboard tests and builds, legacy migration and all eleven image identities pass.
-> [Closure evidence](docs/validation/rc15-2026-11-23/README.md). RC16-RC20 remain open.
+> [Closure evidence](docs/validation/rc15-2026-11-23/README.md). RC17-RC20 remain open.
 
 > **RC14 closed — 2026-11-20.** The original `art-ldt-g6` airport now runs
 > eleven immutable, verified images from clean revision `04038a4`, with baked
@@ -17,7 +26,7 @@ Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously
 > legacy bags, 326,005 IDs were proved from existing links and 333,867 retained
 > as unprovable history. No identities were invented. Arrival, transfer, pickup,
 > six-hour outage recovery and day-boundary/restart checks pass on that deployment.
-> [Closure evidence](docs/validation/rc14-2026-11-20/README.md). RC16-RC20 remain open.
+> [Closure evidence](docs/validation/rc14-2026-11-20/README.md). RC17-RC20 remain open.
 
 > **RC13 closed — 2026-11-20.** Initial settings derive from airport configuration;
 > saved requests and application modes are distinct from effective owner observations.
@@ -30,7 +39,7 @@ Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously
 > into an unseeded day. Seven real database/Kafka fault/profile regressions,
 > six restart checks and 1,493 unit tests pass. A live six-hour owner outage
 > converges to the current clock in 37.47 seconds at 60x without operator resume.
-> [Closure evidence](docs/validation/rc11-2026-11-19/README.md). RC16 remains open; RC14 closure is recorded above.
+> [Closure evidence](docs/validation/rc11-2026-11-19/README.md). RC16 and RC14 closures are recorded above.
 
 > **RC7 / RC8 / RC12 closed — 2026-11-19.** Real cold start, owner inbound
 > transitions, named links/transfers, 23:30/midnight seeding and durable collection
@@ -93,7 +102,7 @@ closure criteria are met. See the [revalidation report](docs/validation/data-rev
 | RC13 | Settings defaults and saved preferences diverged from effective owners | Historical lanes 4/3/4 and sorting 1,800/h versus owners 8/12/8 and 5,400/h | 🟠 Medium | ✅ Closed | Config-derived initial preferences; explicit application modes; gateway owner observations fail to unknown on outage. UI uses durable owner lane commands and labels future/configuration-only/stored-only requests. Built-image cold start, restart, replay and future-manifest application pass. [Closure evidence](docs/validation/rc13-2026-11-19/README.md). RC14 rollout remains separate. |
 | RC14 | Mixed owner/shared revisions invalidated deployment verification | Historical images differed from checkout and old graph had anonymous bags | 🔴 High | ✅ Closed | Original airport volumes upgraded to eleven immutable images with verified revision/source/artifact/shared/config identity. Proven IDs restored from existing links; unprovable bags/scans retained outside live indexes. Real arrival/transfer/pickup, six-hour outage, next-day and restart checks pass; original operating profile restored. [2026-11-20 evidence](docs/validation/rc14-2026-11-20/README.md). |
 | RC15 | Validation coverage and fixtures lagged owner/event contracts | Local subsets missed startup/restart defects and CI skipped required coverage | 🟠 Medium | ✅ Closed | Built-image gates, real startup/airborne repository and ACK/crash/BULK pickup coverage; exact snapshot cohorts; bounded durable bootstrap recovery. 1,499 unit / 142 integration / 61 transactions, zero skips, 11 verified images. [2026-11-23 evidence](docs/validation/rc15-2026-11-23/README.md). |
-| RC16 | Consumer failures retry indefinitely without quarantine or recovery policy                                                                                           | One valid inbound event stalls passenger-service by 124 sim-minutes                                                                                                | 🔴 High    | ❌ Open     | Promoted L2; reproduced by B2, not merely a hypothetical poison payload; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| RC16 | Consumer failures retry indefinitely without quarantine or recovery policy | Historical valid inbound event stalled passenger-service by 124 sim-minutes | 🔴 High | ✅ Closed | Bounded retries, durable raw-input quarantine, partition barriers, audited retry/rejection, durable alerts and degraded health. Real crash/ACK gaps, malformed and valid-but-rejected facts, stable financial replay, ordered HTTP recovery and concurrent startup pass. [2026-11-23 evidence](docs/validation/rc16-2026-11-23/README.md). |
 | RC17 | Financial events are not checked against the simulation clock                                                                                                        | A 2030 event is accepted into CostInbox while the simulation is in 2024                                                                                            | 🟠 Medium  | ❌ Open     | Promoted L3; isolated reproduction in the report; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | RC18 | Gateway relay treats committed-offset backlog as live observations                                                                                                   | Restart can replay historical facts to browsers despite RC9 coalescing                                                                                             | 🟠 Medium  | ❌ Open     | Promoted L6; source-confirmed, live gateway was not disrupted; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | RC19 | Weather and incident writes are not atomic with their published facts                                                                                                | Crash between DB commit and publication loses a fact; TTR update/resolve also split                                                                                | 🔴 High    | ❌ Open     | Promoted L7; source-confirmed failure window remains; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -1090,16 +1099,36 @@ airport rollout and does not claim a remote Raspberry deployment.
 
 ### RC16 — Unbounded retries let one poison message freeze a domain 🔴
 
-> **Status: ❌ Open — added by closure revalidation (2026-11-17).**
-> [Full report](docs/validation/data-review-2026-11-17/README.md). No application fix was made during revalidation.
+> **Status: ✅ Closed — 2026-11-23.**
+> [Closure evidence](docs/validation/rc16-2026-11-23/README.md);
+> [durable recovery contract](docs/architecture/CONSUMER_RECOVERY.md).
 
-**Evidence.** Promoted from L2; report L2/B2. Valid generated inbound traffic repeatedly raises the same status validation error, leaving passenger-service 124 sim-minutes behind. The shared loop retries every 100 ms; financial processing also retries indefinitely.
+**Historical evidence.** Promoted from L2; report L2/B2. Valid generated inbound traffic repeatedly raises the same status validation error, leaving passenger-service 124 sim-minutes behind. The shared loop retries every 100 ms; financial processing also retries indefinitely.
 
 [Repeated deterministic failure](docs/validation/data-review-2026-11-17/passenger-stall.log); [Observed lag and missing passenger progress](docs/validation/data-review-2026-11-17/isolated-kafka.json).
 
-**Root cause.** All dispatch failures are treated as indefinitely retryable, with no distinction between transient storage failure and deterministic contract failure, no durable quarantine, and no explicit recovery policy.
+**Historical root cause.** All dispatch failures are treated as indefinitely retryable, with no distinction between transient storage failure and deterministic contract failure, no durable quarantine, and no explicit recovery policy.
 
 **Closure criteria.** Define a durable failure/quarantine and alerting policy that preserves input identity and ordering requirements, retries transient failures, and prevents a deterministic payload from silently freezing later valid work. Verify malformed inputs and valid-but-rejected facts, recovery/replay and observable degraded health. Do not silently drop financial or domain facts.
+
+
+**Resolution.** All covered Python consumers now commit explicit safe offsets only
+after success or durable raw-input quarantine. Deterministic rejection is bounded;
+transient dispatch errors receive three attempts. Failed partitions and their
+simulation-clock boundary remain ordered while healthy partitions progress.
+An audited internal API/CLI retries retained original inputs after repair; only
+malformed envelopes may be rejected. Domain/financial facts cannot be discarded.
+Quarantine/recovery transitions atomically stage acknowledged transport alerts.
+Readiness, health, metrics and wired Prometheus rules expose unresolved inputs.
+
+**Validation.** All mandatory gates pass: 1,514 unit, 143 built-stack integration,
+69 independent-process transaction, one legacy migration, gateway/dashboard tests
+and builds, lint, 13 monitoring rules and eleven immutable image identities.
+The eight new transaction cases prove quarantine crash/ACK gaps, partition
+barriers, valid owner/financial retry without duplicate charges, alert ACK gaps,
+transient recovery and six concurrent schema initializers. The actual HTTP
+recovery test proves command prefix/order, degraded health and audited release.
+The original airport remains on its existing images. RC17–RC20 remain open.
 
 ---
 
@@ -1175,7 +1204,7 @@ original evidence for history; they are not separate duplicate tickets.
 | #                                                         | Finding                                                                                                                                                                                                           | Evidence / location                                                                                                                                                                | Why it matters                                                                                                                                                           |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | L1 ✅ (round 3: tick transitions batch-only, no sampling) | `PassengerStatusChanged` is **randomly** sampled at 2% during _every_ tick, REALTIME included (`set_tick_batch_mode(True)` each tick). Reconciliation events are never sampled                                    | [passenger-service/kafka/producer.py:22,50](services/passenger-service/kafka/producer.py:50)                                                                                       | The per-passenger stream is non-deterministic across replays and dominated by reconciliation artefacts (766 of 1,336 sampled events). Any consumer counting it is biased |
-| L2 → [RC16](#rc16) (open)                                 | Poison messages block a consumer forever: `run_consumer_loop(manual_commit=True)` retries a failing dispatch every 100 ms without limit. Cost-service does the same every 1 s                                     | [\_common/kafka_runtime.py:219](services/_common/kafka_runtime.py:219), [cost-service/kafka/consumer.py:136](services/cost-service/kafka/consumer.py:136)                          | One bad payload freezes a whole domain. There's no DLQ or skip-after-N                                                                                                   |
+| L2 → [RC16](#rc16) (closed; historical evidence)                                 | Poison messages block a consumer forever: `run_consumer_loop(manual_commit=True)` retries a failing dispatch every 100 ms without limit. Cost-service does the same every 1 s                                     | [\_common/kafka_runtime.py:219](services/_common/kafka_runtime.py:219), [cost-service/kafka/consumer.py:136](services/cost-service/kafka/consumer.py:136)                          | One bad payload freezes a whole domain. There's no DLQ or skip-after-N                                                                                                   |
 | L3 → [RC17](#rc17) (open)                                 | No sim-time sanity check on inputs: cost-service accepted and inboxed two events with `sim_time = 2026-01-01T12:00:00Z` (18 months ahead of the clock)                                                            | `CostInbox` ids `266c7026…`, `83591c45…`                                                                                                                                           | Test or foreign traffic on the live bus is accepted silently                                                                                                             |
 | L4 ✅ (bounded projection/cache; revalidated 2026-11-17) | analysis-service rebuild loads every bag not `delivered/collected` (≈1.22 M `in_hold`) into `baggage_targets`. The dict grows per event and is deep-copied for every what-if                                      | [analysis-service/db/neo4j.py:172](services/analysis-service/db/neo4j.py:172), [whatif.py:129](services/analysis-service/services/whatif.py:129)                                   | Memory and what-if latency grow with history (RC1)                                                                                                                       |
 | L5 ✅ (round 3: inbox markers pruned after 168 h)         | Inbox markers (`CostInbox` 345k, one per SimClockTick, plus a `FinancialEventProcessed` fact per tick) are never pruned                                                                                           | `cost-service` ledger                                                                                                                                                              | Unbounded growth, Kafka noise                                                                                                                                            |
@@ -1208,7 +1237,8 @@ RC10 fabricated source health ─► "active" sources that are disabled/stale
 The original performance fixes are retained. The closure revalidation changes the
 remaining order of work; see the [report](docs/validation/data-review-2026-11-17/README.md).
 
-1. **RC16:** prevent poison inputs from freezing domains. RC7 startup, inbound
+1. **RC16 — complete (2026-11-23):** bounded retries, durable quarantine and
+   audited ordered recovery pass all mandatory gates. RC7 startup, inbound
    mutation and end-to-end regression work is complete (2026-11-19).
 2. **RC12 + RC8 — complete (2026-11-19):** durable observations, lifecycle
    guards and acknowledgement/crash, late-input, BULK and replay checks pass.
@@ -1222,7 +1252,7 @@ remaining order of work; see the [report](docs/validation/data-review-2026-11-17
 6. **RC14 — complete (2026-11-20):** coherent original-airport rollout, explicit
    legacy disposition, arrival/transfer/pickup, outage recovery and day-boundary
    restart checks pass. The original operator profile is restored. Close
-   remaining RC16-RC20 findings against their
+   remaining RC17-RC20 findings against their
    individual evidence and closure criteria, or explicitly record accepted
    exclusions as remaining risks rather than “fixed”.
 

@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.0.3, pluggy-1.6.0 -- /home/chevallier/Documents/dev/PERSOS/arthur-airport/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/chevallier/Documents/dev/PERSOS/arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.12.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 8 items / 7 deselected / 1 selected
+
+tests/live_transactions/test_rc16_failures.py::test_independent_consumers_initialize_shared_failure_schema_concurrently PASSED [100%]
+
+---------------- generated xml file: /tmp/rc16-schema-final.xml ----------------
+======================= 1 passed, 7 deselected in 19.46s =======================

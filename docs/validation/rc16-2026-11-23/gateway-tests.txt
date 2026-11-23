@@ -1,0 +1,90 @@
+
+> api-gateway@0.1.0 test
+> node scripts/run-tests.cjs
+
+▶ exclusive controller sessions
+  ✔ isolates tabs of the same account, expires leases, and serializes writes (5.904581ms)
+✔ exclusive controller sessions (13.75907ms)
+▶ public route boundaries
+  ✔ rejects encoded paths, dot segments and all admin routes (4.921361ms)
+✔ public route boundaries (5.256479ms)
+✔ blocks viewer writes and requires operator lease; merges concurrent reads (494.16122ms)
+▶ handleToken
+  ✔ rejects a request with no client_id (400) (7.012385ms)
+  ✔ rejects a known client with no secret (401) — no dev backdoor (0.392807ms)
+  ✔ rejects a known client with the wrong secret (401) (4.375892ms)
+  ✔ rejects an unknown client id (401) (0.482699ms)
+  ✔ issues a verifiable JWT carrying the client's role for valid credentials (27.477158ms)
+✔ handleToken (47.411732ms)
+▶ authMiddleware
+  ✔ rejects a missing Authorization header (401) and does not call next() (0.509576ms)
+  ✔ rejects a token signed with the wrong secret (401) (9.600503ms)
+  ✔ accepts a valid token and calls next() (1.103513ms)
+✔ authMiddleware (11.741728ms)
+▶ requireRole (RBAC)
+  ✔ allows a role of equal rank (0.680097ms)
+  ✔ allows a role of higher rank (0.339897ms)
+  ✔ rejects a role of lower rank (403) (0.289767ms)
+  ✔ rejects a request with no role (403) (0.202754ms)
+  ✔ rejects an unknown role value (403) (0.192915ms)
+✔ requireRole (RBAC) (2.166895ms)
+▶ verifyTokenFromRequest
+  ✔ returns false when no token is present (0.420754ms)
+  ✔ accepts a valid token from the Authorization header (18.714756ms)
+  ✔ accepts a valid token from the ?token= query string (WebSocket upgrade) (8.738197ms)
+  ✔ rejects a malformed token in the query string (0.505955ms)
+✔ verifyTokenFromRequest (39.574563ms)
+✔ rejects mixed revisions, contracts, configurations and unverified owner identity (2.693315ms)
+✔ detects changes to compiled JSON policy as well as executable JavaScript (12.527399ms)
+✔ derives status from owner-reported health, first match wins (RC10) (3.167231ms)
+✔ labels the clock of last_updated and never uses request time (2.13954ms)
+✔ reports ADS-B as disabled when the owner says so, not adsb.lol/active (4.972503ms)
+✔ reports an owner that does not answer as unavailable (7.07744ms)
+▶ complete digital twin readiness
+  ✔ releases every response stream across repeated probes and recovery (6.093565ms)
+  ✔ checks readiness of all nine upstreams (6.966289ms)
+  ✔ returns 503 when planning is unavailable (7.527203ms)
+  ✔ returns 503 when costs is unavailable (5.82217ms)
+  ✔ returns 503 when analysis is unavailable (19.668225ms)
+  ✔ services health does not report an unready analysis as healthy (1.199764ms)
+✔ complete digital twin readiness (60.497442ms)
+✔ fails readiness for a mismatched owner build while operational checks remain healthy (11.362041ms)
+[Kafka] Consumer connected
+[Kafka] Failed to start consumer: Error: UNKNOWN_TOPIC_OR_PARTITION
+    at FakeConsumer.subscribe (/home/chevallier/Documents/dev/PERSOS/arthur-airport/services/api-gateway/src/kafka.test.ts:15:35)
+    at startAttempt (/home/chevallier/Documents/dev/PERSOS/arthur-airport/services/api-gateway/src/kafka.ts:112:16)
+    at async TestContext.<anonymous> (/home/chevallier/Documents/dev/PERSOS/arthur-airport/services/api-gateway/src/kafka.test.ts:48:3)
+    at async Test.run (node:internal/test_runner/test:1113:7)
+    at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+[Kafka] Consumer connected
+[Kafka] Subscribed to 10 topics
+[Kafka] Consumer connected
+[Kafka] Subscribed to 10 topics
+✔ replaces a failed subscription and restores readiness after broker recovery (87.285801ms)
+[Kafka] Consumer connected
+[Kafka] Subscribed to 10 topics
+[Kafka] Consumer connected
+[Kafka] Subscribed to 10 topics
+[Kafka] Consumer connected
+[Kafka] Subscribed to 10 topics
+✔ replaces a non-restarting crash but leaves KafkaJS runtime retries single-owned (8.299711ms)
+✔ heartbeats keep paused-clock readiness fresh without inventing messages (2.040074ms)
+✔ shutdown cancels queued replacement after a crash (5.445112ms)
+✔ retains independent security terminals and full fleet snapshots across unrelated events (3.867658ms)
+✔ relays all operational snapshots immediately in BULK mode (1223.273524ms)
+✔ production rejects invalid identities, forged claims, admin endpoints, and brute-force attempts (336.471771ms)
+✔ WebSocket requires same-site origin and JWT; rejects oversized frames (34.158813ms)
+✔ native proxy preserves queries/JSON, follows only slash redirects, and caps responses (625.536967ms)
+✔ reports owner values separately from restored requests and degrades without inventing application (266.330802ms)
+✔ classifies UI events and drops per-entity firehose facts (RC9) (1.75958ms)
+✔ coalesces to the newest envelope per key and strips hint payloads (6.113716ms)
+✔ bootstrap keeps only delivered, replayable envelopes (0.594488ms)
+✔ a browser receives one coalesced frame instead of the firehose (458.637221ms)
+ℹ tests 47
+ℹ suites 7
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10811.195639

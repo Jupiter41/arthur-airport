@@ -1,0 +1,14 @@
+dashboard 2855d5d29476 arthur-airport-dashboard:04038a42ce31-d08e9246e718
+api-gateway ff5985ce6814 arthur-airport-api-gateway:04038a42ce31-04f27056f081
+sim-orchestrator cbd9c9ef31d3 arthur-airport-sim-orchestrator:04038a42ce31-d9c15d8b18ac
+passenger-service 0be9af48fb9c arthur-airport-passenger-service:04038a42ce31-1944b2ea2fa0
+weather-service 228f86ea0b72 arthur-airport-weather-service:04038a42ce31-ac2d48f1fe0a
+analysis-service 32c3c6bb90f8 arthur-airport-analysis-service:04038a42ce31-97cc9f554923
+planning-service e823961952da arthur-airport-planning-service:04038a42ce31-afb213cd0949
+baggage-service feed78820187 arthur-airport-baggage-service:04038a42ce31-e973cb46c108
+cost-service e9ac02b910f2 arthur-airport-cost-service:04038a42ce31-0fbb1a0eab3b
+incident-service df989deb8d73 arthur-airport-incident-service:04038a42ce31-713c0151eff7
+flight-service 4285064c5c15 arthur-airport-flight-service:04038a42ce31-bcffcf13516d
+kafka afe64baae73e confluentinc/cp-kafka:7.6.0
+neo4j 2b2fb893afd0 neo4j:5
+zookeeper a1491e584ca0 confluentinc/cp-zookeeper:7.6.0

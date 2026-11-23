@@ -1,0 +1,15 @@
+export COMPOSE_PROJECT_NAME=art-rc16-certified
+export COMPOSE_FILE=$PWD/docker-compose.yml:$PWD/docs/validation/rc16-2026-11-23/full-stack.compose.yml
+export FLIGHT_SVC_URL=http://localhost:28001
+export PASSENGER_SVC_URL=http://localhost:28002
+export BAGGAGE_SVC_URL=http://localhost:28003
+export WEATHER_SVC_URL=http://localhost:28004
+export INCIDENT_SVC_URL=http://localhost:28005
+export SIM_SVC_URL=http://localhost:28006
+export ANALYSIS_SVC_URL=http://localhost:28007
+export COST_SVC_URL=http://localhost:28008
+export PLANNING_SVC_URL=http://localhost:28009
+export GATEWAY_URL=http://localhost:23000
+export DASHBOARD_URL=http://localhost:25173
+export NEO4J_URI=bolt://localhost:57687
+export RC7_NEO4J_URI=bolt://localhost:57687
