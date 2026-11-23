@@ -83,6 +83,13 @@ async def bootstrap() -> int:
             "MATCH (p)-[:CARRIES]->(b)-[:LOADED_ON]->(f:Flight {direction:'arrival'}) "
             "WHERE (b:Baggage OR b:BaggageArchive) AND b.status IN ['on_carousel','collected'] "
             "AND b.last_scan_at IS NOT NULL "
+            "OPTIONAL MATCH (o:PassengerBaggageObservation {id:p.id}) "
+            "WITH p, b, f, o WHERE o IS NULL OR o.observed_at IS NULL "
+            "OR o.observed_at < b.last_scan_at "
+            "OR (b.status = 'collected' AND (o.collected_at IS NULL OR o.collected_at > b.last_scan_at)) "
+            "OR (b.status = 'on_carousel' AND (o.carousel_at IS NULL OR o.carousel_at < b.last_scan_at "
+            "OR (o.carousel_at = b.last_scan_at AND "
+            "coalesce(o.carousel_zone, '') <> replace(b.last_scan_zone, 'arrival-belt-', 'carousel-')))) "
             "RETURN p.id AS passenger_id, f.id AS flight_id, b.id AS baggage_id, b.status AS new_status, "
             "b.last_scan_zone AS scan_zone, b.last_scan_at AS at",
         )).data()

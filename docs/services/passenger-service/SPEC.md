@@ -918,7 +918,11 @@ the passenger's archive at purge. Identity links and flight assignments remain.
 
 At startup only, a read-only snapshot of linked live/archived arrival bags in
 `on_carousel`/`collected` rebuilds missing observations for active passengers.
-This bootstrap handles missing/expired offsets beyond Kafka retention. Persist
+This bootstrap handles missing/expired offsets beyond Kafka retention. The
+startup read excludes scans already covered by the passenger's durable observation
+(collected minimum, carousel maximum/zone, and latest observed timestamp). A repeat
+restart must not replay one owner transaction per already recovered bag. Missing
+or advancing observations still use the normal atomic inbox/projection/outbox path. Persist
 the source scan timestamp, and fence its use by owner tick sim time; never
 pretend an ahead-of-checkpoint scan happened earlier. Bootstrap uses the same
 atomic observation path and durable facts. Anonymous legacy bags cannot prove

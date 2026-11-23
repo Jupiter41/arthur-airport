@@ -30,7 +30,9 @@ async def main():
     await db.init_neo4j()
     async def query(statement):
         async with db.get_driver().session() as session:
-            await (await session.run(statement)).consume()
+            return await (await session.run(statement)).data()
+    foreign=await query("MATCH(f:Flight) WHERE NOT f.id STARTS WITH 'g1-' RETURN count(f) AS n")
+    assert foreign[0]['n']==0, 'RC15 requires a disposable synthetic graph'
     try:
         assert not await _day_already_seeded(date(2900, 1, 1))
         await query("CREATE (:SeedDay {id:'2900-01-01',ready:false})")
@@ -58,6 +60,8 @@ async def main():
     async def query(statement):
         async with db.get_driver().session() as session:
             return await (await session.run(statement)).data()
+    foreign=await query("MATCH(f:Flight) WHERE NOT f.id STARTS WITH 'g1-' RETURN count(f) AS n")
+    assert foreign[0]['n']==0, 'RC15 requires a disposable synthetic graph'
     try:
         await query("CREATE (:Passenger {id:'g1-rc15-inbound',status:'booked'})")
         groups=[{'ids':['g1-rc15-inbound'],'status':'airborne','zone':'in-flight'}]
@@ -75,6 +79,53 @@ async def main():
         assert (await query("MATCH(i:PassengerInbox {id:'g1-rc15-input'}) RETURN count(i) AS n"))[0]['n']==1
     finally:
         await query("MATCH(n) WHERE n.id IN ['g1-rc15-inbound','g1-rc15-fact','g1-rc15-input'] DETACH DELETE n")
+        await db.close_neo4j()
+asyncio.run(main())
+''')
+
+
+def test_restart_bootstrap_skips_covered_scans_and_preserves_advancing_observations():
+    run("passenger-service", '''
+import asyncio
+from db import neo4j as db
+from services.baggage_observations import bootstrap
+
+async def main():
+    await db.init_neo4j()
+    async def query(statement):
+        async with db.get_driver().session() as session:
+            return await (await session.run(statement)).data()
+    foreign=await query("MATCH(f:Flight) WHERE NOT f.id STARTS WITH 'g1-' RETURN count(f) AS n")
+    assert foreign[0]['n']==0, 'RC15 requires a disposable synthetic graph'
+    try:
+        await bootstrap()
+        await query("CREATE (:Flight {id:'g1-rc15-cover',direction:'arrival'})")
+        await query("MATCH(f:Flight {id:'g1-rc15-cover'}) UNWIND range(1,1000) AS n "
+            "CREATE(p:Passenger {id:'g1-rc15-cover-p'+toString(n),status:'booked',location_zone:'remote-origin'}) "
+            "CREATE(b:Baggage {id:'g1-rc15-cover-b'+toString(n),status:'collected', "
+            "last_scan_at:'2100-01-01T12:00:00',last_scan_zone:'arrival-belt-3'}) "
+            "CREATE(p)-[:CARRIES]->(b)-[:LOADED_ON]->(f) "
+            "CREATE(:PassengerBaggageObservation {id:p.id,flight_id:f.id, "
+            "observed_at:b.last_scan_at,collected_at:b.last_scan_at})")
+        before=await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")
+        assert await bootstrap()==0
+        assert await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")==before
+        await query("MATCH(b:Baggage {id:'g1-rc15-cover-b1'}) SET b.last_scan_at='2100-01-01T11:00:00'")
+        assert await bootstrap()==1
+        row=(await query("MATCH(o:PassengerBaggageObservation {id:'g1-rc15-cover-p1'}) RETURN properties(o) AS o"))[0]['o']
+        assert row['collected_at']=='2100-01-01T11:00:00'
+        assert row['observed_at']=='2100-01-01T12:00:00'
+        await query("MATCH(b:Baggage {id:'g1-rc15-cover-b1'}) SET b.status='on_carousel', "
+            "b.last_scan_at='2100-01-01T14:00:00',b.last_scan_zone='arrival-belt-4'")
+        assert await bootstrap()==1
+        assert await bootstrap()==0
+        row=(await query("MATCH(o:PassengerBaggageObservation {id:'g1-rc15-cover-p1'}) RETURN properties(o) AS o"))[0]['o']
+        assert row['collected_at']=='2100-01-01T11:00:00'
+        assert row['carousel_at']==row['observed_at']=='2100-01-01T14:00:00'
+        assert row['carousel_zone']=='carousel-4'
+        assert (await query("MATCH(p:Passenger {id:'g1-rc15-cover-p1'}) RETURN p.location_zone AS zone"))[0]['zone']=='remote-origin'
+    finally:
+        await query("MATCH(n) WHERE n.id STARTS WITH 'g1-rc15-cover' DETACH DELETE n")
         await db.close_neo4j()
 asyncio.run(main())
 ''')

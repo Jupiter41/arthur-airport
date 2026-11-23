@@ -58,7 +58,7 @@ def test_expired_offset_bootstrap_rebuilds_collection_without_replaying_input():
     assert not worker("snapshot")["observations"]
     assert worker("bootstrap")["n"] == 1
     before = worker("snapshot")
-    assert worker("bootstrap")["n"] == 1
+    assert worker("bootstrap")["n"] == 0
     assert worker("snapshot") == before
     worker("advance")
     assert worker("snapshot")["passengers"][0]["p"]["status"] == "departed_airport"
