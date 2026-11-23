@@ -1,0 +1,36 @@
+{
+  "application_revision": "6fa09921982618b75b4592a533ec7c5f0476823c",
+  "gates": {
+    "unit": {
+      "tests": 1499,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "integration": {
+      "tests": 142,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "transactions": {
+      "tests": 61,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "legacy": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "gateway": {
+    "passed": 47
+  },
+  "dashboard": {
+    "passed": 117
+  },
+  "verified_images": 11
+}

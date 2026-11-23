@@ -1,0 +1,16 @@
+passenger-service-1  | INFO:     Started server process [1]
+passenger-service-1  | INFO:     Waiting for application startup.
+passenger-service-1  | {"event": "Neo4j driver initialized", "service": "passenger-service", "level": "info", "logger": "_common.neo4j_client", "timestamp": "2026-11-23T06:36:03.599800Z"}
+passenger-service-1  | {"event": "Kafka broker reachable", "service": "passenger-service", "level": "info", "logger": "_common.kafka_runtime", "timestamp": "2026-11-23T06:36:03.637845Z"}
+passenger-service-1  | {"event": "Kafka producer initialized", "service": "passenger-service", "level": "info", "logger": "_common.kafka_runtime", "timestamp": "2026-11-23T06:36:03.638797Z"}
+passenger-service-1  | {"event": "Passenger constraints and indexes created", "service": "passenger-service", "level": "info", "logger": "db.neo4j", "timestamp": "2026-11-23T06:36:03.704878Z"}
+passenger-service-1  | {"event": "FlightView bootstrapped: 420 flights (stamp=2024-06-15 06:31:00)", "service": "passenger-service", "level": "info", "logger": "passenger-service", "timestamp": "2026-11-23T06:36:03.771578Z"}
+passenger-service-1  | {"event": "Rebuilt security queues from Neo4j: 60 passengers loaded", "service": "passenger-service", "level": "info", "logger": "kafka.consumer", "timestamp": "2026-11-23T06:36:03.871828Z"}
+analysis-service-1   | INFO:     127.0.0.1:37520 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:56314 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:44932 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:53240 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:46344 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:42830 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:46416 - "GET /health HTTP/1.1" 200 OK
+analysis-service-1   | INFO:     127.0.0.1:52800 - "GET /health HTTP/1.1" 200 OK

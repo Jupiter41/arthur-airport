@@ -3,19 +3,27 @@
 Review date: 2026-11-16 · Reviewed commit: `1e7b16d` (main, clean)
 Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously for about 23 simulated days at 60× (sim day 23–24, 2024-07-07 → 07-08).
 
+> **RC15 closed — 2026-11-23.** Mandatory gates now execute built owner images,
+> require every integration check, and identify snapshot cohorts by committed fact IDs.
+> The built-stack gate exposed and fixed a passenger restart bottleneck: covered scans
+> are filtered and missing observations recover in bounded atomic batches.
+> 1,499 unit, 142 integration and 61 independent transaction tests pass with zero skips;
+> gateway/dashboard tests and builds, legacy migration and all eleven image identities pass.
+> [Closure evidence](docs/validation/rc15-2026-11-23/README.md). RC16-RC20 remain open.
+
 > **RC14 closed — 2026-11-20.** The original `art-ldt-g6` airport now runs
 > eleven immutable, verified images from clean revision `04038a4`, with baked
 > shared code/configuration and fail-closed integrity/cohort checks. Of 659,872
 > legacy bags, 326,005 IDs were proved from existing links and 333,867 retained
 > as unprovable history. No identities were invented. Arrival, transfer, pickup,
 > six-hour outage recovery and day-boundary/restart checks pass on that deployment.
-> [Closure evidence](docs/validation/rc14-2026-11-20/README.md). RC15-RC20 remain open.
+> [Closure evidence](docs/validation/rc14-2026-11-20/README.md). RC16-RC20 remain open.
 
 > **RC13 closed — 2026-11-20.** Initial settings derive from airport configuration;
 > saved requests and application modes are distinct from effective owner observations.
 > Built-image cold start, explicit lane application/replay, durable restart, owner
 > outage and future-manifest checks pass.
-> [Closure evidence](docs/validation/rc13-2026-11-19/README.md). RC15 remains open; RC14 closure is recorded above.
+> [Closure evidence](docs/validation/rc13-2026-11-19/README.md). RC14 and RC15 closures are recorded above.
 
 > **RC11 closed — 2026-11-19.** Late checkpoint commit errors now participate
 > in retry/acknowledgement policy, and failed midnight barriers cannot advance
@@ -64,7 +72,7 @@ problems share one cause.
 The original review identified RC1–RC11. Closure revalidation adds RC12–RC20, including
 promotion of five unresolved lower-level findings. RC1, RC7, RC8, RC11 and RC12
 are closed with 2026-11-19 evidence; RC13 and RC14 are closed with completed
-2026-11-20 validation below. Previously
+2026-11-20 validation below; RC15 is closed with 2026-11-23 mandatory built-image validation. Previously
 completed implementation work is retained, but the review remains open until the new
 closure criteria are met. See the [revalidation report](docs/validation/data-review-2026-11-17/README.md).
 
@@ -73,7 +81,7 @@ closure criteria are met. See the [revalidation report](docs/validation/data-rev
 | RC1 | Live graph/history separation and bounded hot-path queries | Historical graph growth caused 1–2 s owner ticks | 🔴 High | ✅ Closed | Existing bounded-query/archive fixes retained. Terminal missed connections now archive by `missed_connection_at`; diverted-arrival holds receive atomic owner disposition/scan/facts and restart recovery, then indexed age-based archival/purge. [2026-11-19 closure evidence](docs/validation/rc1-2026-11-19/README.md). Deployment remains RC14. |
 | RC2  | Each owner rewrites its **whole in-memory state** as one JSON property **every tick**; the baggage one grows without bound (8.6 MB)                                  | baggage-service at 100% CPU, processing about 0.45 ticks/s                                                                                                         | 🔴 High    | ✅ Done     | `inducted_bag_ids` no longer persisted, decode skipped when in sync, double deepcopy removed; checkpoint 8.6 MB → 0.17–2.2 MB, baggage CPU 100% → ~30% (`78a9975`)                                                                                                                                                                                                                                                                                                                                                                                           |
 | RC3  | The outbox drains in 100-row round trips, and every bag/passenger transition is published twice (per-entity + batch)                                                 | +0.5–1.3 s before an event reaches Kafka; 340 baggage msgs/s                                                                                                       | 🟠 Medium  | ✅ Done     | Outbox drains 1,000 rows per round trip with delete+read in one query, woken by tick commits; each transition published once (tick hops batch-only, random 2% passenger sampling removed); cost-service unsubscribed from baggage/passenger streams (`dfe4e77`, `9d9e794`)                                                                                                                                                                                                                                                                                   |
-| RC4  | The clock is open-loop with no back-pressure. Services read **other domains' live state from the shared Neo4j** instead of the event stream                          | passengers deplane/depart from a polling sweep, up to 64 sim-min late; causality broken                                                                            | 🔴 High    | ✅ Done     | Event-fed FlightView + BoardingProgress replace live cross-domain decision reads; tick watermark (`sim.watermark`) holds the clock on owner lag; reconciliation boot/hourly only; analysis evaluates on a sim-time cadence (`e08a5f9`, `f4981d9`, `97239a5`, `dc79fb3`). Revalidation sampled 9,146 batch transitions with no reconciliation reason; restart certification still depends on RC15/RC16                                                                                                                                                        |
+| RC4  | The clock is open-loop with no back-pressure. Services read **other domains' live state from the shared Neo4j** instead of the event stream                          | passengers deplane/depart from a polling sweep, up to 64 sim-min late; causality broken                                                                            | 🔴 High    | ✅ Done     | Event-fed FlightView + BoardingProgress replace live cross-domain decision reads; tick watermark (`sim.watermark`) holds the clock on owner lag; reconciliation boot/hourly only; analysis evaluates on a sim-time cadence (`e08a5f9`, `f4981d9`, `97239a5`, `dc79fb3`). Revalidation sampled 9,146 batch transitions with no reconciliation reason; built-image restart coverage is recorded under RC15; poison-message policy remains RC16                                                                                                                                                        |
 | RC5  | Passenger flow is a step function (whole flight checked in at T-120 and sent to security at T-45). Boarding isn't gated by flight state                              | 80% of departures delayed ≥30 min ("boarding_incomplete"); 11.5% of pax board **after** their flight left; no-show rate 0.08% instead of 3%                        | 🔴 High    | ✅ Done     | Spec contradiction resolved in favour of §3: per-passenger `show_up_at` (Beta(3,2) over [T-180, T-45]) drives check-in and security; deterministic per-passenger no-show draw at show-up over the whole cohort; check-in/gate/boarding only for flights still `scheduled`/`boarding`/`delayed`; non-boarded passengers → `missed_flight` on departure; default lanes A 8 / B 12 / C 8 (`6c5cd00`). Verified live on a reset stack (see RC5 status)                                                                                                           |
 | RC6  | Baggage-system capacity (1,800 bags/h) is less than generated demand (peak 4,900/h), and the departure handler hides the deficit by teleporting bags                 | 27–37% of departing bags are "in_hold" **without ever being screened**                                                                                             | 🔴 High    | ✅ Done     | Checked bags/pax 1.56 → ~0.9 (per-type λ, no one-bag floor); BHS A 1,800 / B 3,000 / C 1,800 per h, sorting 5,400, all from `airport.yaml`; seed-time check peak ≤ 85% of slowest stage; departure short-ships unloaded bags with `BaggageMissedFlight` instead of teleporting them to `in_hold` (`5220472`); three bugs found live fixed in `b35db23`. Verified live on a reset stack                                                                                                                                                                       |
 | RC7 | Seeder ownership, links and inbound lifecycle | Historical anonymous arrival bags and phantom airborne passengers | 🔴 High | ✅ Closed | Real startup aggregation and airborne repository fixed; owner tag allocation also fixes a cold-start collision. Fresh full stack crosses 23:30/midnight with all 76 batches accepted, 16,570 named bags, 910 passenger / 848 bag transfers and zero phantom airborne passengers. [Closure evidence](docs/validation/rc7-rc8-2026-11-19/README.md). Deployment remains RC14. |
@@ -84,7 +92,7 @@ closure criteria are met. See the [revalidation report](docs/validation/data-rev
 | RC12 | Arrival baggage observation durability and lifecycle guards | Historical volatile collection and premature carousel positioning | 🔴 High | ✅ Closed | Observation/inbox/outbox commit before ACK; early inputs persist independently of passenger creation, claim lifecycle gates location, and owner ticks fence source timestamps. Actual BULK planner → Kafka → passenger ACK/death/restart exits claim. [Closure evidence](docs/validation/rc7-rc8-2026-11-19/README.md). |
 | RC13 | Settings defaults and saved preferences diverged from effective owners | Historical lanes 4/3/4 and sorting 1,800/h versus owners 8/12/8 and 5,400/h | 🟠 Medium | ✅ Closed | Config-derived initial preferences; explicit application modes; gateway owner observations fail to unknown on outage. UI uses durable owner lane commands and labels future/configuration-only/stored-only requests. Built-image cold start, restart, replay and future-manifest application pass. [Closure evidence](docs/validation/rc13-2026-11-19/README.md). RC14 rollout remains separate. |
 | RC14 | Mixed owner/shared revisions invalidated deployment verification | Historical images differed from checkout and old graph had anonymous bags | 🔴 High | ✅ Closed | Original airport volumes upgraded to eleven immutable images with verified revision/source/artifact/shared/config identity. Proven IDs restored from existing links; unprovable bags/scans retained outside live indexes. Real arrival/transfer/pickup, six-hour outage, next-day and restart checks pass; original operating profile restored. [2026-11-20 evidence](docs/validation/rc14-2026-11-20/README.md). |
-| RC15 | Validation coverage and fixtures lag the architecture                                                                                                                | Unit checks miss real startup failures; 3 integration and 2 transaction fixtures fail                                                                              | 🟠 Medium  | ❌ Open     | Report validation gates; no closure from temporary application workarounds; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| RC15 | Validation coverage and fixtures lagged owner/event contracts | Local subsets missed startup/restart defects and CI skipped required coverage | 🟠 Medium | ✅ Closed | Built-image gates, real startup/airborne repository and ACK/crash/BULK pickup coverage; exact snapshot cohorts; bounded durable bootstrap recovery. 1,499 unit / 142 integration / 61 transactions, zero skips, 11 verified images. [2026-11-23 evidence](docs/validation/rc15-2026-11-23/README.md). |
 | RC16 | Consumer failures retry indefinitely without quarantine or recovery policy                                                                                           | One valid inbound event stalls passenger-service by 124 sim-minutes                                                                                                | 🔴 High    | ❌ Open     | Promoted L2; reproduced by B2, not merely a hypothetical poison payload; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | RC17 | Financial events are not checked against the simulation clock                                                                                                        | A 2030 event is accepted into CostInbox while the simulation is in 2024                                                                                            | 🟠 Medium  | ❌ Open     | Promoted L3; isolated reproduction in the report; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | RC18 | Gateway relay treats committed-offset backlog as live observations                                                                                                   | Restart can replay historical facts to browsers despite RC9 coalescing                                                                                             | 🟠 Medium  | ❌ Open     | Promoted L6; source-confirmed, live gateway was not disrupted; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -998,7 +1006,7 @@ values; an explicit A=3 command and its stable-ID replay survive restart. Stoppi
 the baggage owner reports unknown capacity. A saved daily-flight request of 80
 creates 80 owner flights for the next day while the existing day remains at 60.
 All changed Python owners and compiled gateway JavaScript match the recorded
-builds. RC14 rollout and RC15 broader CI remain open.
+builds. RC14 rollout and RC15 broader validation closure are recorded above.
 
 ---
 
@@ -1040,7 +1048,7 @@ collected-passenger observations survive restart with the exact paused clock.
 The original 420-flight/day, 60x running profile is restored. Local gates: 1,498
 Python tests, 47 gateway tests, real migration rollback/replay, builds and Ruff.
 CI build stamping/cohort verification and a dedicated migration test job are
-wired; broader remote CI closure remains RC15. This closes the original local
+wired; broader validation closure is recorded under RC15 below. This closes the original local
 airport rollout and does not claim a remote Raspberry deployment.
 
 ---
@@ -1049,7 +1057,16 @@ airport rollout and does not claim a remote Raspberry deployment.
 
 ### RC15 — Validation coverage and fixtures lag the owner/event contracts 🟠
 
-> **Status: ❌ Open — added by closure revalidation (2026-11-17).**
+> **Status: ✅ Closed — 2026-11-23.**
+> [Mandatory gate and restart recovery evidence](docs/validation/rc15-2026-11-23/README.md).
+> All eleven clean built images verify; 1,499 unit, 142 integration, 61 independent
+> transaction and one migration test pass with zero skips. Gateway/dashboard tests,
+> compilation and production build pass. Source overlays are removed from owner
+> workers. The live gate supplies the seed-test URI and records its full JUnit result.
+> Real startup/airborne mutations, ACK/crash/replay, actual BULK pickup, snapshot
+> cohorts and bounded recovery of missing startup observations are mandatory.
+>
+> **Historical discovery — 2026-11-17.**
 > [Full report](docs/validation/data-review-2026-11-17/README.md). No application fix was made during revalidation.
 
 > **2026-11-19 follow-up:** RC7 startup/repository regressions and RC8/RC12
@@ -1200,13 +1217,12 @@ remaining order of work; see the [report](docs/validation/data-review-2026-11-17
 4. **RC17–RC20:** financial clock sanity, UI replay semantics, weather/incident
    atomicity and UTC normalization. RC13 effective-settings reconciliation is
    complete (2026-11-20); see its built-image closure evidence.
-5. **RC15:** repair stale fixtures and pass all mandatory gates without the
-   disposable application/test workarounds. Test fixes do not resolve application
-   defects by themselves.
+5. **RC15 — complete (2026-11-23):** mandatory built-image gates, real startup/repository
+   and ACK/crash/BULK coverage pass without application workarounds.
 6. **RC14 — complete (2026-11-20):** coherent original-airport rollout, explicit
    legacy disposition, arrival/transfer/pickup, outage recovery and day-boundary
    restart checks pass. The original operator profile is restored. Close
-   remaining RC15-RC20 findings against their
+   remaining RC16-RC20 findings against their
    individual evidence and closure criteria, or explicitly record accepted
    exclusions as remaining risks rather than “fixed”.
 

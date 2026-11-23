@@ -1,0 +1,15 @@
+
+> art-dashboard@0.1.0 test
+> vitest run
+
+7:28:58 AM [vite] warning: `esbuild` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `oxc` instead.
+7:28:58 AM [vite] warning: `optimizeDeps.esbuildOptions` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `optimizeDeps.rolldownOptions` instead.
+Both esbuild and oxc options were set. oxc options will be used and esbuild options will be ignored. The following esbuild options were set: `{ jsx: 'automatic', jsxImportSource: undefined }`
+
+ RUN  v4.1.1 /home/chevallier/Documents/dev/PERSOS/arthur-airport/dashboards/art-dashboard
+
+
+ Test Files  26 passed (26)
+      Tests  117 passed (117)
+   Start at  07:28:58
+   Duration  5.67s (transform 9.19s, setup 4.67s, import 15.75s, tests 9.19s, environment 61.38s)

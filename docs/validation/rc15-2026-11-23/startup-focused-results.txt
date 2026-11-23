@@ -1,0 +1,27 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.0.3, pluggy-1.6.0 -- /home/chevallier/Documents/dev/PERSOS/arthur-airport/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/chevallier/Documents/dev/PERSOS/arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.12.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 15 items
+
+tests/live_transactions/test_rc15_contracts.py::test_real_startup_seed_query_handles_empty_manifest_and_legacy_days PASSED [  6%]
+tests/live_transactions/test_rc15_contracts.py::test_real_inbound_airborne_repository_commits_fact_and_fences_replay PASSED [ 13%]
+tests/live_transactions/test_rc15_contracts.py::test_restart_bootstrap_skips_covered_scans_and_preserves_advancing_observations PASSED [ 20%]
+tests/live_transactions/test_rc78_observations.py::test_collection_survives_ack_then_process_death_before_a_tick[per-bag] PASSED [ 26%]
+tests/live_transactions/test_rc78_observations.py::test_collection_survives_ack_then_process_death_before_a_tick[bulk-batch] PASSED [ 33%]
+tests/live_transactions/test_rc78_observations.py::test_rollback_and_bag_before_passenger_then_claim_exit PASSED [ 40%]
+tests/live_transactions/test_rc78_observations.py::test_expired_offset_bootstrap_rebuilds_collection_without_replaying_input PASSED [ 46%]
+tests/live_transactions/test_rc78_observations.py::test_early_carousel_stays_deplaning_until_claim_and_survives_restart PASSED [ 53%]
+tests/live_transactions/test_rc78_observations.py::test_owner_allocates_unique_tags_for_colliding_provisional_manifests PASSED [ 60%]
+tests/live_transactions/test_rc78_observations.py::test_observation_retention_expires_only_orphans[orphan] PASSED [ 66%]
+tests/live_transactions/test_rc78_observations.py::test_observation_retention_expires_only_orphans[active] PASSED [ 73%]
+tests/live_transactions/test_rc78_observations.py::test_actual_bulk_planner_fact_reaches_claimant_after_ack_and_restart PASSED [ 80%]
+tests/live_transactions/test_rc78_observations.py::test_competing_observation_workers_commit_one_fact PASSED [ 86%]
+tests/live_transactions/test_rc78_observations.py::test_old_arrived_flight_holds_recover_and_finish_after_worker_restart[REALTIME] PASSED [ 93%]
+tests/live_transactions/test_rc78_observations.py::test_old_arrived_flight_holds_recover_and_finish_after_worker_restart[BULK] PASSED [100%]
+
+-------------- generated xml file: /tmp/rc15-startup-focused.xml ---------------
+======================== 15 passed in 313.33s (0:05:13) ========================

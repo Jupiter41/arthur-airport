@@ -1,0 +1,6 @@
+ Container art-rc15-full-neo4j-1 Starting
+ Container art-rc15-full-neo4j-1 Started
+ Container art-rc15-full-neo4j-1 Waiting
+ Container art-rc15-full-neo4j-1 Healthy
+status, scans, with_projection, already_observed
+"collected", 14890, 6988, 6975

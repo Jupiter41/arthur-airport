@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "revision": "6fa09921982618b75b4592a533ec7c5f0476823c",
+  "dirty": false,
+  "services": {
+    "analysis-service": {
+      "image": "arthur-airport-analysis-service:6fa099219826-ae35f822c78c",
+      "image_id": "sha256:ae35f822c78cc63c4dae79059dd380a7d311adb122547a674a6ddcfcdbe7df7a"
+    },
+    "api-gateway": {
+      "image": "arthur-airport-api-gateway:6fa099219826-27518dfe270f",
+      "image_id": "sha256:27518dfe270fa2286a926a19ee98f9eae78492d105cad3323cb65b28c6b30711"
+    },
+    "cost-service": {
+      "image": "arthur-airport-cost-service:6fa099219826-1d4825dc518d",
+      "image_id": "sha256:1d4825dc518da9e9f986904c1615c0108e4d7b18e60f044974af0ad7abae1f0c"
+    },
+    "sim-orchestrator": {
+      "image": "arthur-airport-sim-orchestrator:6fa099219826-c78d1878be81",
+      "image_id": "sha256:c78d1878be819d46bd2a75dbe891d631f6aa97fbf7907444af5c77898bf916d3"
+    },
+    "baggage-service": {
+      "image": "arthur-airport-baggage-service:6fa099219826-dd636a39195a",
+      "image_id": "sha256:dd636a39195ad5a294fd46a893176da8d7224967dfe25a503b1eccd606c7d222"
+    },
+    "flight-service": {
+      "image": "arthur-airport-flight-service:6fa099219826-02fbb5db46d9",
+      "image_id": "sha256:02fbb5db46d95b4eeaacc4f366dc09fa7e85a9cfb89b00cc07206a953be8583c"
+    },
+    "incident-service": {
+      "image": "arthur-airport-incident-service:6fa099219826-2599fceea963",
+      "image_id": "sha256:2599fceea963c2a6c5012f19fd9c1684ee0f29603a3e6c1f3bbb66fed966225a"
+    },
+    "passenger-service": {
+      "image": "arthur-airport-passenger-service:6fa099219826-31effbdd147f",
+      "image_id": "sha256:31effbdd147fdb82abba60e1b9a753eea684245a01da3cd9aff6105b9b67a1c3"
+    },
+    "weather-service": {
+      "image": "arthur-airport-weather-service:6fa099219826-ca35703cc606",
+      "image_id": "sha256:ca35703cc6061b3d4a231b17067e543aac8caf1980e8182b23108c2eacc17cb0"
+    },
+    "dashboard": {
+      "image": "arthur-airport-dashboard:6fa099219826-7752685dfef9",
+      "image_id": "sha256:7752685dfef91e6d92cc8a3641ebdd4db322617aff9ac348fadcf0d69b0ffbf9"
+    },
+    "planning-service": {
+      "image": "arthur-airport-planning-service:6fa099219826-37882f652031",
+      "image_id": "sha256:37882f652031f3bb8b70dc2dee195c46c736bda7c561985f5b1e5023c57999e5"
+    }
+  }
+}
