@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -32,7 +33,9 @@ def verify(project: str, manifest: dict, revision: str) -> dict:
         value = None
         image_id = None
         try:
-            base = f"http://localhost:{port}"
+            url_env = {"sim-orchestrator": "SIM_SVC_URL", "api-gateway": "GATEWAY_URL",
+                       "dashboard": "DASHBOARD_URL"}.get(service, service.removesuffix("-service").upper() + "_SVC_URL")
+            base = os.getenv(url_env, f"http://localhost:{port}").rstrip("/")
             response = requests.get(base + ("/build.json" if service == "dashboard" else "/build"), timeout=5)
             response.raise_for_status()
             value = response.json()
