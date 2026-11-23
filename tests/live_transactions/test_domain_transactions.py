@@ -19,10 +19,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def worker(owner, mode, *, command=False, code=0, auxiliary=False, speed="REALTIME", minute=0, progress=False):
+def worker(owner, mode, *, command=False, code=0, auxiliary=False, speed="REALTIME", minute=0, progress=False, hash_seed=None):
     assert os.getenv("G1_DISPOSABLE_STACK") == "1", "Set G1_DISPOSABLE_STACK=1 for an isolated infra-only stack"
     result = subprocess.run([
         "docker", "compose", "run", "--rm", "-T", "--no-deps",
+        *(["-e", f"PYTHONHASHSEED={hash_seed}"] if hash_seed is not None else []),
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
         f"{owner}-service", "python", "/g1-tests/worker.py",
     ], cwd=ROOT, input=json.dumps({"owner": owner, "mode": mode, "command": command,
@@ -125,6 +126,9 @@ def test_live_passenger_ticks_and_lane_commands_do_not_invert_runtime_locks():
     assert result["runtime"][0]["tick"] == "2100-01-01T12:09:00"
 
 
-def test_replayed_baggage_tick_retains_new_incident_and_arrival_projection():
+@pytest.mark.parametrize(("hash_seed", "belt"), [(0, 2), (2, 1)])
+def test_replayed_baggage_tick_retains_new_incident_and_arrival_projection(hash_seed, belt):
     worker("baggage", "seed")
-    worker("baggage", "replay-inputs")
+    result = worker("baggage", "replay-inputs", hash_seed=hash_seed)
+    bag = next(row["p"] for row in result["entities"] if row["p"].get("id") == "g1-arrived")
+    assert bag["last_scan_zone"] == f"arrival-belt-{belt}"
