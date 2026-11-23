@@ -922,7 +922,10 @@ This bootstrap handles missing/expired offsets beyond Kafka retention. The
 startup read excludes scans already covered by the passenger's durable observation
 (collected minimum, carousel maximum/zone, and latest observed timestamp). A repeat
 restart must not replay one owner transaction per already recovered bag. Missing
-or advancing observations still use the normal atomic inbox/projection/outbox path. Persist
+or advancing observations commit in batches of at most 500 scans under the owner
+lock. Each batch deduplicates inbox IDs, merges the same timestamp rules, and
+stages one stable observation fact per input atomically; bootstrap never moves
+passengers ahead of their owner checkpoint. Persist
 the source scan timestamp, and fence its use by owner tick sim time; never
 pretend an ahead-of-checkpoint scan happened earlier. Bootstrap uses the same
 atomic observation path and durable facts. Anonymous legacy bags cannot prove

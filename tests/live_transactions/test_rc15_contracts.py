@@ -28,6 +28,7 @@ from services.seeder import _day_already_seeded
 
 async def main():
     await db.init_neo4j()
+    await db.create_constraints_and_indexes()
     async def query(statement):
         async with db.get_driver().session() as session:
             return await (await session.run(statement)).data()
@@ -57,6 +58,7 @@ from db import neo4j as db
 
 async def main():
     await db.init_neo4j()
+    await db.create_constraints_and_indexes()
     async def query(statement):
         async with db.get_driver().session() as session:
             return await (await session.run(statement)).data()
@@ -89,9 +91,11 @@ def test_restart_bootstrap_skips_covered_scans_and_preserves_advancing_observati
 import asyncio
 from db import neo4j as db
 from services.baggage_observations import bootstrap
+from _common import outbox
 
 async def main():
     await db.init_neo4j()
+    await db.create_constraints_and_indexes()
     async def query(statement):
         async with db.get_driver().session() as session:
             return await (await session.run(statement)).data()
@@ -110,6 +114,28 @@ async def main():
         before=await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")
         assert await bootstrap()==0
         assert await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")==before
+        await query("MATCH(o:PassengerBaggageObservation) WHERE o.id STARTS WITH 'g1-rc15-cover' DELETE o")
+        runtime=await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN s.revision AS revision")
+        original=outbox.stage_outbox
+        async def fail(*args):
+            await original(*args)
+            raise RuntimeError('injected bootstrap outbox failure')
+        outbox.stage_outbox=fail
+        try:
+            await bootstrap()
+            raise AssertionError('expected bootstrap rollback')
+        except RuntimeError as exc:
+            assert 'injected bootstrap' in str(exc)
+        finally:
+            outbox.stage_outbox=original
+        assert await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN s.revision AS revision")==runtime
+        assert (await query("MATCH(o:PassengerBaggageObservation) WHERE o.id STARTS WITH 'g1-rc15-cover' RETURN count(o) AS n"))[0]['n']==0
+        assert await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")==before
+        assert await bootstrap()==1000
+        assert await bootstrap()==0
+        after=await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN s.revision AS revision")
+        assert after[0]['revision']-runtime[0]['revision']==2
+        assert (await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n"))[0]['n']==before[0]['n']+1000
         await query("MATCH(b:Baggage {id:'g1-rc15-cover-b1'}) SET b.last_scan_at='2100-01-01T11:00:00'")
         assert await bootstrap()==1
         row=(await query("MATCH(o:PassengerBaggageObservation {id:'g1-rc15-cover-p1'}) RETURN properties(o) AS o"))[0]['o']
