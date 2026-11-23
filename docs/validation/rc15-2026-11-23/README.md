@@ -71,7 +71,9 @@ The real database regression checks that 1,000 covered scans produce no writes;
 an injected failure after outbox staging rolls back observation, inbox and runtime
 revision; 1,000 missing observations recover in exactly two owner transactions;
 repeat startup does nothing; earlier collection and later carousel timestamps
-merge correctly without moving a booked passenger. Existing ACK/crash, replay and
+merge correctly without moving a booked passenger. A separate [fresh-database,
+single-test run](startup-standalone.xml) also passes: a null initial runtime
+revision is treated as zero, so the fixture does not depend on earlier tests. Existing ACK/crash, replay and
 BULK pickup regressions execute the changed recovery path too.
 
 ## Environment and provenance

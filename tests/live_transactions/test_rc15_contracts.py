@@ -115,7 +115,7 @@ async def main():
         assert await bootstrap()==0
         assert await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")==before
         await query("MATCH(o:PassengerBaggageObservation) WHERE o.id STARTS WITH 'g1-rc15-cover' DELETE o")
-        runtime=await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN s.revision AS revision")
+        runtime=await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN coalesce(s.revision,0) AS revision")
         original=outbox.stage_outbox
         async def fail(*args):
             await original(*args)
@@ -128,12 +128,12 @@ async def main():
             assert 'injected bootstrap' in str(exc)
         finally:
             outbox.stage_outbox=original
-        assert await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN s.revision AS revision")==runtime
+        assert await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN coalesce(s.revision,0) AS revision")==runtime
         assert (await query("MATCH(o:PassengerBaggageObservation) WHERE o.id STARTS WITH 'g1-rc15-cover' RETURN count(o) AS n"))[0]['n']==0
         assert await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n")==before
         assert await bootstrap()==1000
         assert await bootstrap()==0
-        after=await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN s.revision AS revision")
+        after=await query("MATCH(s:PassengerRuntime {id:'latest'}) RETURN coalesce(s.revision,0) AS revision")
         assert after[0]['revision']-runtime[0]['revision']==2
         assert (await query("MATCH(o:PassengerOutbox) RETURN count(o) AS n"))[0]['n']==before[0]['n']+1000
         await query("MATCH(b:Baggage {id:'g1-rc15-cover-b1'}) SET b.last_scan_at='2100-01-01T11:00:00'")
