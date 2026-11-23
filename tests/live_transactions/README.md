@@ -6,7 +6,7 @@ flight data and resets its synthetic fixtures and owner runtime/outbox records
 between cases. Missing infrastructure fails; strict CI forbids skipped checks.
 
 ```bash
-python scripts/docker_storage.py build flight-service passenger-service baggage-service analysis-service sim-orchestrator
+python scripts/docker_storage.py build flight-service passenger-service baggage-service analysis-service sim-orchestrator cost-service
 docker compose up -d --wait neo4j kafka
 docker compose run --rm --no-deps kafka-init
 G1_DISPOSABLE_STACK=1 REQUIRE_LIVE_STACK=1 \

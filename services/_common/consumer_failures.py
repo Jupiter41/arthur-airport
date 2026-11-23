@@ -1,6 +1,7 @@
 """RC16 durable transport quarantine; no operational domain writes."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ import hashlib
 import json
 from typing import Any, Callable
 from uuid import uuid4
+
+from neo4j.exceptions import ClientError
 
 
 class InvalidEnvelope(ValueError):
@@ -113,7 +116,16 @@ class FailureStore:
                     await (await tx.run(statement)).consume()
                 # Other owners initialize this shared transport schema concurrently.
                 # Managed writes retry Neo4j's transient schema-lock/deadlock failures.
-                await session.execute_write(create)
+                for attempt in range(3):
+                    try:
+                        await session.execute_write(create)
+                        break
+                    except ClientError as exc:
+                        # Concurrent IF NOT EXISTS can lose the schema creation race.
+                        # Reissuing checks the committed schema; unrelated errors fail closed.
+                        if exc.code != "Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists" or attempt == 2:
+                            raise
+                        await asyncio.sleep(0.1 * (attempt + 1))
 
     async def _stage(self, tx: Any, event_id: str, kind: str, failure: dict, **details: Any) -> None:
         # Wall time is transport metadata only. Invalid input never acquires an invented sim clock.

@@ -90,3 +90,19 @@ bounded consumer-group labels. The wired Prometheus rules raise critical
 `ConsumerInputQuarantined` after five seconds, and warn on alert delivery stalled
 for one minute. Database errors cannot be reported as healthy. Recovery is available while
 readiness is degraded; liveness does not restart-loop an unresolved input.
+
+## Local operator examples
+
+```bash
+python scripts/consumer_failures.py --url http://localhost:8002 list
+python scripts/consumer_failures.py --url http://localhost:8002 show FAILURE_ID
+python scripts/consumer_failures.py --url http://localhost:8002 retry FAILURE_ID \
+  --actor local-operator --reason "Dependency restored; replay original input"
+# Only structurally malformed envelopes support reject, with the same audit requirements.
+```
+
+Shared schema initialization uses Neo4j managed writes so simultaneous owner
+starts retry transient schema-lock conflicts before receiving any Kafka inputs.
+The exact equivalent-schema creation race is retried at most three times; other
+client errors fail closed.
+The live gate tests six independent initializers against an absent failure schema.

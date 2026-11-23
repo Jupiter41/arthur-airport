@@ -34,7 +34,8 @@ def envelope(number):
 
 async def main():
     await db.wait_for_neo4j(max_attempts=1)
-    await db.create_constraints_and_indexes()
+    if ARGS["mode"] not in {"initialize", "drop-schema"}:
+        await db.create_constraints_and_indexes()
     assert (await query("MATCH(f:Flight) WHERE NOT f.id STARTS WITH 'g1-' RETURN count(f) AS n"))[0]["n"] == 0
     store = FailureStore(GROUP, SERVICE, db.get_driver)
     mode = ARGS["mode"]
