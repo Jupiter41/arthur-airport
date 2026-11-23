@@ -58,3 +58,17 @@ independent processes for six-hour bounded catch-up, partial-write rollback and
 process death, uncertain clock commit acknowledgements, real midnight callback
 retry and PROFILE checks with 40,000 history entities. See the
 [RC11 validation record](../../docs/validation/rc11-2026-11-19/README.md).
+
+## RC15 validation contract
+
+`test_rc15_contracts.py` executes the real seed-existence query and the inbound
+`airborne` repository mutation against built service images. Its startup recovery
+case covers 1,000 already observed scans, rollback after staging facts, recovery
+of 1,000 missing observations in two bounded transactions, repeat startup and
+source timestamp/lifecycle fencing. Run it with the same disposable G1 setup.
+
+Owner snapshot comparisons identify the current test's committed facts by their
+stable event IDs. Earlier cases deliberately reuse simulation timestamps; Kafka
+partition arrival order cannot identify the current fixture's observation cohort.
+All expected facts must pass through the broker and production consumer before
+comparing complete owner graph aggregates.

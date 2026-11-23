@@ -151,7 +151,7 @@ async def main():
         assert row['carousel_zone']=='carousel-4'
         assert (await query("MATCH(p:Passenger {id:'g1-rc15-cover-p1'}) RETURN p.location_zone AS zone"))[0]['zone']=='remote-origin'
     finally:
-        await query("MATCH(n) WHERE n.id STARTS WITH 'g1-rc15-cover' DETACH DELETE n")
+        await query("MATCH(n) WHERE n.id CONTAINS 'g1-rc15-cover' DETACH DELETE n")
         await db.close_neo4j()
 asyncio.run(main())
 ''')

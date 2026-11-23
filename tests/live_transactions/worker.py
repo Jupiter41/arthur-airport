@@ -249,13 +249,17 @@ async def main():
         # Owner flight path commits arrival and updates the rebuildable belt;
         # a raw graph insertion cannot bypass the documented refresh cadence.
         await consumer._apply_arrival_at_gate("g1-target", "A01", CLOCK, "g1-late-arrival")
+        arrived = (await query("MATCH (b:Baggage {id:'g1-arrived'}) "
+                               "RETURN b.status AS status, b.last_scan_zone AS zone"))[0]
+        assert arrived["status"] == "arrived"
+        assert arrived["zone"] in {"arrival-belt-1", "arrival-belt-2"}
         await consumer._on_incident_created({
             "incident_id": "g1-power", "type": "system_failure", "location": "power-A",
         }, CLOCK)
         await consumer._on_clock_tick({"step_minutes": 1}, CLOCK)
         assert consumer._state.conveyor.get_zone("induction-A").status == "offline"
         assert any(b.baggage_id == "g1-arrived" for b in
-                   consumer._state.conveyor.get_zone("arrival-belt-1").queue)
+                   consumer._state.conveyor.get_zone(arrived["zone"]).queue)
     elif mode == "mixed":
         from datetime import timedelta
         consumer._state.sim_time = CLOCK
