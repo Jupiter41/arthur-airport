@@ -109,7 +109,11 @@ class FailureStore:
         ]
         async with self.get_driver().session() as session:
             for statement in statements:
-                await (await session.run(statement)).consume()
+                async def create(tx: Any) -> None:
+                    await (await tx.run(statement)).consume()
+                # Other owners initialize this shared transport schema concurrently.
+                # Managed writes retry Neo4j's transient schema-lock/deadlock failures.
+                await session.execute_write(create)
 
     async def _stage(self, tx: Any, event_id: str, kind: str, failure: dict, **details: Any) -> None:
         # Wall time is transport metadata only. Invalid input never acquires an invented sim clock.

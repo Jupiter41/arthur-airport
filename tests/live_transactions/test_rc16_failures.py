@@ -120,3 +120,12 @@ def test_quarantine_and_alert_rollback_together_then_alert_ack_gap_redelivers_st
     counts = Counter(event["event_id"] for event in worker("alerts", group=group))
     assert counts and all(count >= 2 for count in counts.values())
     assert worker("snapshot", group=group)["pending_alerts"] == []
+
+
+def test_independent_consumers_initialize_shared_failure_schema_concurrently():
+    from concurrent.futures import ThreadPoolExecutor
+    worker("seed")
+    worker("drop-schema")
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda _: worker("initialize"), range(6)))
+    assert all(result["initialized"] for result in results)

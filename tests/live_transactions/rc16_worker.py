@@ -37,10 +37,20 @@ async def main():
     await db.create_constraints_and_indexes()
     assert (await query("MATCH(f:Flight) WHERE NOT f.id STARTS WITH 'g1-' RETURN count(f) AS n"))[0]["n"] == 0
     store = FailureStore(GROUP, SERVICE, db.get_driver)
-    await store.initialize()
     mode = ARGS["mode"]
+    if mode == "drop-schema":
+        for kind, names in [("CONSTRAINT", ["consumer_failure_runtime_id", "consumer_failure_id", "consumer_failure_action_id", "consumer_failure_outbox_id"]),
+                            ("INDEX", ["consumer_failure_open", "consumer_failure_history", "consumer_failure_outbox"])]:
+            for name in names:
+                await query(f"DROP {kind} {name} IF EXISTS")
+        await db.close_neo4j()
+        print(json.dumps({"dropped": True}), flush=True)
+        return
+    await store.initialize()
     result = None
-    if mode == "seed":
+    if mode == "initialize":
+        result = {"initialized": True}
+    elif mode == "seed":
         await query("MATCH(n) WHERE n.id STARTS WITH 'g1-' DETACH DELETE n")
         for label in ["PassengerRuntime", "PassengerInbox", "PassengerOutbox", "CostRuntime", "CostInbox",
                       "CostOutbox", "CostRecord", "CarbonRecord"]:
