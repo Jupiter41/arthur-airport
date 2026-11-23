@@ -7,10 +7,14 @@ import logging
 import time
 from typing import Any, Awaitable, Callable
 
+from prometheus_client import Gauge
+
 from _common.consumer_failures import BrokerInput, FailureStore, InvalidEnvelope, current_input, policies
 
 logger = logging.getLogger(__name__)
 Dispatch = Callable[[dict], Awaitable[Any]]
+quarantined_inputs = Gauge("consumer_quarantined_inputs", "Durable unresolved consumer inputs", ["consumer_group"])
+pending_failure_alerts = Gauge("consumer_failure_alerts_pending", "Unacknowledged durable consumer alerts", ["consumer_group"])
 
 
 class FailurePolicy:
@@ -32,6 +36,8 @@ class FailurePolicy:
         rows = await self.store.records()
         self.barriers = {(row["topic"], row["partition"]): row for row in rows}
         stats = await self.store.stats()
+        quarantined_inputs.labels(consumer_group=self.group).set(stats["quarantined"])
+        pending_failure_alerts.labels(consumer_group=self.group).set(stats["pending_alerts"])
         self.status = {"initialized": True, **stats,
                        "degraded": bool(stats["quarantined"] or stats["pending_alerts"]),
                        "blocked_partitions": [{"topic": t, "partition": p, "failure_id": q["id"]}
@@ -183,15 +189,15 @@ async def run_durable_loop(
             segment = {}
             for source, envelope, error in clocks:
                 key = source.topic, source.partition
-                if error is not None:
+                if error is not None or envelope.get("event_type") != "SimClockTick":
                     if key in segment:
                         retained_ticks.add(segment.pop(key))
                 else:
                     segment[key] = source
             retained_ticks.update(segment.values())
             if coalesce_ticks:
-                facts = [entry for entry in entries if entry[0].topic != "sim.clock" and not (entry[1] or {}).get("command_type")]
-                commands = [entry for entry in entries if entry[0].topic != "sim.clock" and (entry[1] or {}).get("command_type")]
+                facts = [entry for entry in entries if entry[0].topic != "sim.clock" and not entry[0].topic.endswith(".commands")]
+                commands = [entry for entry in entries if entry[0].topic != "sim.clock" and entry[0].topic.endswith(".commands")]
                 entries = facts + commands + clocks
             bootstrapped = False
             for source, envelope, decode_error in entries:
@@ -208,14 +214,18 @@ async def run_durable_loop(
                 if (bootstrap_tick and clocks and not bootstrapped and not policy.barriers
                         and (source.topic == "sim.clock" or (envelope or {}).get("command_type"))):
                     # All available domain facts precede the initial clock/command boundary.
-                    valid_ticks = []
                     for tick_entry in clocks:
                         if tick_entry[2] is not None:
                             break
-                        valid_ticks.append(tick_entry)
-                    if valid_ticks:
-                        bootstrap_tick(valid_ticks[-1][1])
+                        if tick_entry[0] in retained_ticks:
+                            bootstrap_tick(tick_entry[1])
+                            break
                     bootstrapped = True
+                if (key in paused and source.topic.endswith(".commands") and commands_ready
+                        and not commands_ready()):
+                    # A malformed later command cannot overtake an earlier command waiting for its clock.
+                    deferred.append((source, envelope, decode_error))
+                    continue
                 if source.topic == "sim.clock" and policy.barriers:
                     hold(source, source.offset)
                     continue
@@ -231,7 +241,8 @@ async def run_durable_loop(
                     continue
                 if key in paused and not (envelope.get("command_type") and commands_ready and commands_ready()):
                     continue
-                if coalesce_ticks and source.topic == "sim.clock" and source not in retained_ticks:
+                if (coalesce_ticks and envelope.get("event_type") == "SimClockTick"
+                        and source not in retained_ticks):
                     # Do not ACK skipped ticks until the final retained tick has succeeded.
                     continue
                 if await apply(source, lambda: dispatch(envelope)):

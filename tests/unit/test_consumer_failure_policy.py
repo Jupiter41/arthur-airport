@@ -169,3 +169,55 @@ def test_invalid_clock_inside_coalesced_batch_cannot_erase_previous_valid_clock(
 def test_non_envelopes_are_malformed(raw):
     with pytest.raises(InvalidEnvelope):
         BrokerInput.capture(Message(raw)).decode()
+
+
+def test_malformed_payload_still_retains_a_parseable_source_timestamp():
+    source = BrokerInput.capture(Message({"event_id":"source-id", "event_type": "TestFact", "sim_time": "2100-01-01T12:00:00", "payload": []}))
+    with pytest.raises(InvalidEnvelope):
+        source.decode()
+    assert source.source_time() == "2100-01-01T12:00:00"
+    assert source.identifiers()["original_event_id"] == "source-id"
+
+
+def test_unconfigured_manual_helper_fails_closed_instead_of_retrying_forever():
+    from _common.kafka_runtime import run_consumer_loop
+    broker = Broker([Message(event())])
+    attempts = []
+    async def dispatch(envelope):
+        attempts.append(envelope)
+        raise RuntimeError("unconfigured processor failure")
+    with pytest.raises(RuntimeError, match="Durable failure policy required"):
+        asyncio.run(run_consumer_loop(broker, dispatch, lambda: broker.running, manual_commit=True))
+    assert len(attempts) == 3 and broker.commits == [] and broker.closed
+
+
+def test_malformed_command_cannot_overtake_a_valid_command_prefix():
+    def command(identity):
+        return {"command_type":"OpenSecurityLane","command_id":identity,"payload":{}}
+    seen = []
+    async def dispatch(envelope): seen.append(envelope["command_id"])
+    messages = [Message(command("prefix"),topic="passengers.commands",offset=0),
+                Message(b"broken",topic="passengers.commands",offset=1),
+                Message(command("queued"),topic="passengers.commands",offset=2)]
+    broker, store, _ = run(messages, dispatch, commands_ready=lambda: True)
+    assert seen == ["prefix"] and store.rows[0]["offset"] == 1
+    assert broker.commits == [{("passengers.commands",0):2}]
+
+
+def test_waiting_command_prefix_prevents_acknowledging_a_later_malformed_command():
+    async def dispatch(envelope): raise AssertionError("No clock available")
+    messages = [Message({"command_type":"OpenSecurityLane","command_id":"prefix","payload":{}},
+                        topic="passengers.commands",offset=0),
+                Message(b"broken",topic="passengers.commands",offset=1)]
+    broker, store, _ = run(messages, dispatch, commands_ready=lambda: False)
+    assert broker.commits == [] and store.rows == []
+
+
+def test_sim_control_fact_cannot_discard_the_last_valid_tick_on_a_paused_clock():
+    seen = []
+    async def dispatch(envelope): seen.append(envelope["event_type"])
+    messages = [Message(event("SimClockTick"), topic="sim.clock", offset=0),
+                Message(event("SimControlChanged", paused=True), topic="sim.clock", offset=1)]
+    broker, store, _ = run(messages, dispatch)
+    assert seen == ["SimClockTick", "SimControlChanged"]
+    assert broker.commits == [{("sim.clock",0):2}] and not store.rows

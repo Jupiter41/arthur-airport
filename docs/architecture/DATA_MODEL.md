@@ -587,7 +587,7 @@ marking is a derived-index backfill, not a claimed physical baggage transition.
 ## Consumer failure recovery (RC16)
 
 `ConsumerFailure` has a unique stable `id` (SHA-256 of group/topic/partition/offset),
-`consumer_group`, `service`, source coordinates, original `event_id`, `raw_sha256`,
+`consumer_group`, `service`, source coordinates, original `event_id`/`command_id` strings (also when the envelope is malformed), `raw_sha256`,
 `raw_document` (lossless base64 broker value/key/headers/timestamp), `status`,
 `category`, `error`, `attempts`, `phase`, optional source `sim_time`, pending
 `request_id` and transport timestamps. Open rows are indexed by group/status;

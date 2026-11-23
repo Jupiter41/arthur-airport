@@ -98,3 +98,22 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $labels.service }} consuming > 95% of tick budget — simulation falling behind"
+
+  - name: consumer-recovery
+    rules:
+      - alert: ConsumerInputQuarantined
+        expr: consumer_quarantined_inputs > 0
+        for: 5s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Consumer {{ $labels.consumer_group }} has an ordered input barrier"
+          description: "Inspect /internal/consumer-failures on {{ $labels.job }}. Repair and request retry; only malformed envelopes permit audited rejection."
+      - alert: ConsumerFailureAlertDeliveryStalled
+        expr: consumer_failure_alerts_pending > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Consumer failure audit delivery is pending for {{ $labels.consumer_group }}"
+          description: "Failure facts remain in Neo4j; check Kafka and the consumer failure publisher before declaring recovery."

@@ -44,10 +44,14 @@ class BrokerInput:
             if not isinstance(envelope, dict) or not isinstance(envelope.get("payload"), dict):
                 raise ValueError("An object envelope and object payload are required")
             if "command_type" in envelope:
+                if not self.topic.endswith(".commands"):
+                    raise ValueError("Commands must originate on a command topic")
                 if not all(isinstance(envelope.get(key), str) and envelope[key]
                            for key in ("command_type", "command_id")):
                     raise ValueError("command_type and command_id are required")
             else:
+                if self.topic.endswith(".commands"):
+                    raise ValueError("Command topics require a command envelope")
                 if not isinstance(envelope.get("event_type"), str) or not envelope["event_type"]:
                     raise ValueError("event_type is required")
                 if not isinstance(envelope.get("sim_time"), str):
@@ -64,10 +68,25 @@ class BrokerInput:
         except (ValueError, TypeError, KeyError, UnicodeError) as exc:
             raise InvalidEnvelope(str(exc)) from exc
 
+    def identifiers(self) -> dict[str, str | None]:
+        try:
+            raw = json.loads(self.raw_document)["value"]
+            envelope = json.loads(base64.b64decode(raw).decode("utf-8"))
+            return {"original_" + key: value if isinstance(value, str) else None
+                    for key in ["event_id", "command_id"] for value in [envelope.get(key)]}
+        except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
+            return {"original_event_id": None, "original_command_id": None}
+
     def source_time(self) -> str | None:
         try:
-            return self.decode().get("sim_time")
-        except InvalidEnvelope:
+            value = json.loads(self.raw_document)["value"]
+            envelope = json.loads(base64.b64decode(value).decode("utf-8"))
+            at = envelope.get("sim_time")
+            if not isinstance(at, str):
+                return None
+            datetime.fromisoformat(at.replace("Z", "+00:00"))
+            return at
+        except (ValueError, TypeError, KeyError, AttributeError, UnicodeError):
             return None
 
 
@@ -98,7 +117,8 @@ class FailureStore:
                     "produced_at": datetime.now(timezone.utc).isoformat(),
                     "sim_time": failure.get("sim_time"), "producer": self.service,
                     "payload": {key: failure.get(key) for key in (
-                        "id", "consumer_group", "topic", "partition", "offset", "event_id", "category", "error")}}
+                        "id", "consumer_group", "topic", "partition", "offset", "event_id",
+                        "original_event_id", "original_command_id", "category", "error")}}
         document["payload"].update(details)
         counter = await (await tx.run(
             "MERGE(s:ConsumerFailureRuntime {id:$group}) "
@@ -123,7 +143,7 @@ class FailureStore:
                 "SET q._lock=true REMOVE q._lock RETURN properties(q) AS q",
                 id=identity, values={"consumer_group": self.group, "service": self.service,
                     "topic": source.topic, "partition": source.partition, "offset": source.offset,
-                    "raw_document": source.raw_document, "raw_sha256": digest, "event_id": event_id,
+                    "raw_document": source.raw_document, "raw_sha256": digest, "event_id": event_id, **source.identifiers(),
                     "sim_time": source.source_time(), "status": "open", "category": category,
                     "error": f"{type(error).__name__}: {error}"[:2000], "attempts": attempts, "phase": phase},
             )).single()

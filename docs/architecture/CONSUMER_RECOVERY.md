@@ -85,5 +85,8 @@ No source simulation timestamp is invented.
 `/ready` returns 503 while quarantine, pending recovery or undelivered failure
 alerts remain, including after a process restart. The internal API reads durable
 state; consumer health snapshots refresh at least once per polling second.
-Database errors cannot be reported as healthy. Recovery is available while
+`consumer_quarantined_inputs` and `consumer_failure_alerts_pending` gauges expose
+bounded consumer-group labels. The wired Prometheus rules raise critical
+`ConsumerInputQuarantined` after five seconds, and warn on alert delivery stalled
+for one minute. Database errors cannot be reported as healthy. Recovery is available while
 readiness is degraded; liveness does not restart-loop an unresolved input.

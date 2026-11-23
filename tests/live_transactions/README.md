@@ -72,3 +72,21 @@ stable event IDs. Earlier cases deliberately reuse simulation timestamps; Kafka
 partition arrival order cannot identify the current fixture's observation cohort.
 All expected facts must pass through the broker and production consumer before
 comparing complete owner graph aggregates.
+
+## RC16 consumer failure recovery
+
+CI also builds `cost-service`. `test_rc16_failures.py` uses independent baked
+passenger/financial workers, real broker partitions/committed offsets and actual
+owner transactions. It exercises process exits during quarantine, before/after
+ACK, and after owner replay before recovery completion; later records remain
+behind a partition barrier while another partition progresses. It verifies
+malformed bytes/key/headers, audited rejection, failed/successful retries, valid
+financial facts that cannot be discarded, stable cost-record IDs after a commit
+acknowledgement gap, and transport alert outbox rollback/ACK-gap redelivery.
+
+The worker disables only its independent background alert publisher while
+inspecting crash points, then runs the production publisher explicitly. The full
+stack integration regression uses the normal always-on publisher and real
+internal recovery API, metrics, degraded readiness and a queued lane command.
+Application source overlays remain prohibited. Never use an operational airport
+for these tests; the fixture refuses foreign flights before resetting G1 data.
