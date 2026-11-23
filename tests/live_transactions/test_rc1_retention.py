@@ -20,7 +20,6 @@ def worker(owner, mode, **params):
         "docker", "compose", "run", "--rm", "-T", "--no-deps",
         "-e", "G1_DISPOSABLE_STACK=1",
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-        "-v", f"{ROOT}/services/{owner}-service:/g1-source:ro",
         f"{owner}-service", "python", "/g1-tests/rc1_worker.py",
     ], input=json.dumps({"owner": owner, "mode": mode, **params}),
         cwd=ROOT, text=True, capture_output=True, timeout=90)

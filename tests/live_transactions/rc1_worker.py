@@ -6,7 +6,6 @@ import os
 import sys
 
 sys.path.insert(0, "/app")
-sys.path.insert(0, "/g1-source")
 from db import neo4j as db  # noqa: E402
 from services import retention  # noqa: E402
 from _common import outbox  # noqa: E402

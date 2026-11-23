@@ -133,6 +133,7 @@ jobs:
           include-hidden-files: true
           path: |
             stack-readiness.json
+            integration.xml
             deployed-builds.json
             .art-build-manifest.json
             stack-status.txt

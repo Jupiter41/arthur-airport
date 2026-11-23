@@ -12,7 +12,6 @@ def projection(mode, code=0, **args):
     result = subprocess.run([
         "docker", "compose", "run", "--rm", "-T", "--no-deps",
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-        "-v", f"{ROOT}/services/analysis-service:/g1-source:ro",
         "analysis-service", "python", "/g1-tests/projection_worker.py",
     ], cwd=ROOT, input=json.dumps({"mode": mode, **args}), text=True,
         capture_output=True, timeout=150)

@@ -16,8 +16,9 @@ docker compose down -v
 
 Use `COMPOSE_PROJECT_NAME` and `COMPOSE_FILE` to select an isolated project and
 port overrides when another stack is already running. The test harness inherits
-them for every independent owner process. Worker containers mount current owner
-sources read-only alongside the normal shared-library/config mounts.
+them for every independent owner process. Worker containers execute the built owner code and baked shared/config files.
+Only the test driver is mounted read-only; application source overlays are forbidden
+in this gate. Rebuild the owner images through the storage guard after code changes.
 
 Coverage for flight, passenger and baggage owners, plus analysis discovery:
 

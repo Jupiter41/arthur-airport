@@ -6,7 +6,6 @@ import os
 import sys
 
 sys.path.insert(0, "/app")
-sys.path.insert(0, "/g1-source")
 from db import neo4j as db  # noqa: E402
 from kafka import consumer, producer  # noqa: E402
 from _common import kafka_runtime, outbox, seed_requests  # noqa: E402

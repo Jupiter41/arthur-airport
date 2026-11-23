@@ -15,7 +15,6 @@ def worker(mode, code=0, **params):
     result = subprocess.run([
         "docker", "compose", "run", "--rm", "-T", "--no-deps", "-e", "G1_DISPOSABLE_STACK=1",
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-        "-v", f"{ROOT}/services/passenger-service:/g1-source:ro",
         "passenger-service", "python", "/g1-tests/rc78_worker.py",
     ], input=json.dumps({"mode": mode, **params}), text=True, capture_output=True, cwd=ROOT, timeout=120)
     assert result.returncode == code, result.stdout + result.stderr
@@ -98,7 +97,6 @@ def test_actual_bulk_planner_fact_reaches_claimant_after_ack_and_restart():
     result = subprocess.run([
         "docker", "compose", "run", "--rm", "-T", "--no-deps", "-e", "G1_DISPOSABLE_STACK=1",
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-        "-v", f"{ROOT}/services/baggage-service:/g1-source:ro",
         "baggage-service", "python", "/g1-tests/rc78_baggage_worker.py",
     ], text=True, capture_output=True, cwd=ROOT, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -124,7 +122,6 @@ def test_old_arrived_flight_holds_recover_and_finish_after_worker_restart(speed)
         result = subprocess.run([
             "docker", "compose", "run", "--rm", "-T", "--no-deps", "-e", "G1_DISPOSABLE_STACK=1",
             "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-            "-v", f"{ROOT}/services/baggage-service:/g1-source:ro",
             "baggage-service", "python", "/g1-tests/rc1_worker.py",
         ], input=json.dumps({"owner": "baggage", "mode": mode, **params}),
             text=True, capture_output=True, cwd=ROOT, timeout=120)

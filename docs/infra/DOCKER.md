@@ -1,5 +1,17 @@
 # Docker & docker-compose — specification
 
+## Mandatory validation contract (RC15)
+
+CI requires Python lint/unit tests, gateway tests and compilation, dashboard tests
+and production build, a fresh built-image full stack with every integration test
+and zero skips, independent-process Neo4j/Kafka domain transactions, and isolated
+legacy migration transactions. Integration readiness alone cannot pass the gate.
+The live gate sets the seed transaction URI explicitly and records JUnit results.
+Domain workers mount only test drivers, executing the same baked owner/shared/config
+code as deployment. Do not substitute source overlays or patch running applications.
+Real startup/airborne mutation, acknowledged input followed by process death, replay,
+and actual BULK pickup through the broker are mandatory regressions.
+
 ## Coherent builds and rollout (RC14, 2026-11-20)
 
 Application builds use repository-root contexts and bake shared `_common` code

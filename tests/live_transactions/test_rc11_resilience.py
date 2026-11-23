@@ -16,7 +16,6 @@ def worker(owner, mode, code=0, **params):
     result = subprocess.run([
         "docker", "compose", "run", "--rm", "-T", "--no-deps", "-e", "G1_DISPOSABLE_STACK=1",
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-        "-v", f"{ROOT}/services/{service}:/g1-source:ro",
         service, "python", "/g1-tests/rc11_worker.py",
     ], input=json.dumps({"owner":owner,"mode":mode,**params}), text=True, capture_output=True, cwd=ROOT, timeout=180)
     assert result.returncode == code, result.stdout + result.stderr

@@ -7,7 +7,6 @@ import time
 from uuid import uuid4
 
 sys.path.insert(0, "/app")
-sys.path.insert(0, "/g1-source")
 
 from db import neo4j as db  # noqa: E402
 from services import projection_store, proposal_store, action_outbox  # noqa: E402

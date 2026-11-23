@@ -7,7 +7,6 @@ import sys
 from uuid import uuid4
 
 sys.path.insert(0, "/app")
-sys.path.insert(0, "/g1-source")
 from confluent_kafka import Consumer, TopicPartition  # noqa: E402
 from db import neo4j as db  # noqa: E402
 from kafka import consumer, producer  # noqa: E402

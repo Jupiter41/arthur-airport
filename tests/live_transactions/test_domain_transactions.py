@@ -24,7 +24,6 @@ def worker(owner, mode, *, command=False, code=0, auxiliary=False, speed="REALTI
     result = subprocess.run([
         "docker", "compose", "run", "--rm", "-T", "--no-deps",
         "-v", f"{ROOT}/tests/live_transactions:/g1-tests:ro",
-        "-v", f"{ROOT}/services/{owner}-service:/g1-source:ro",
         f"{owner}-service", "python", "/g1-tests/worker.py",
     ], cwd=ROOT, input=json.dumps({"owner": owner, "mode": mode, "command": command,
             "auxiliary": auxiliary, "speed": speed, "minute": minute, "progress": progress}),
