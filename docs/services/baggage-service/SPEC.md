@@ -1,5 +1,7 @@
 # baggage-service — specification
 
+Consumer failure handling follows the [RC16 durable quarantine and ordered recovery contract](../../architecture/CONSUMER_RECOVERY.md).
+
 **Language:** Python 3.11+  
 **Framework:** FastAPI  
 **Port:** 8003  

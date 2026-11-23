@@ -199,3 +199,8 @@ async def kafka_is_ready() -> bool:
 - **`acks: all` is important** — for a single-broker dev cluster this adds minor latency but ensures no message loss during container restarts.
 - **DLQ messages are not auto-retried.** Log them and alert — implement retry logic explicitly if needed.
 - **Topic auto-creation is enabled** (`KAFKA_AUTO_CREATE_TOPICS_ENABLE: true` in docker-compose). In production, disable this and create topics with correct partition counts explicitly.
+
+> RC16: production Python consumers must use the durable failure policy in
+> `docs/architecture/CONSUMER_RECOVERY.md`. Legacy log/skip, automatic commit and
+> infinite retry examples above are superseded; never acknowledge a failed input
+> until its original bytes and alert are durably quarantined.

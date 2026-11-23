@@ -583,3 +583,19 @@ quarantined counters and the owner checkpoint time. Its unique ID serializes
 migration workers. `LegacyBaggageCandidate` is an indexed, restartable processing
 label; it is removed atomically with disposition and the outbox fact. Candidate
 marking is a derived-index backfill, not a claimed physical baggage transition.
+
+## Consumer failure recovery (RC16)
+
+`ConsumerFailure` has a unique stable `id` (SHA-256 of group/topic/partition/offset),
+`consumer_group`, `service`, source coordinates, original `event_id`, `raw_sha256`,
+`raw_document` (lossless base64 broker value/key/headers/timestamp), `status`,
+`category`, `error`, `attempts`, `phase`, optional source `sim_time`, pending
+`request_id` and transport timestamps. Open rows are indexed by group/status;
+no graph/business entities are modified by quarantine.
+
+`ConsumerFailureAction` has a unique request ID, failure ID, actor/reason, action,
+state and result. `ConsumerFailureOutbox` has a unique stable event ID, group
+and JSON document. Failure/action changes and their outbox facts commit together.
+Outbox reads are indexed by group/id; each owner drains only its own records.
+See [ordered recovery](CONSUMER_RECOVERY.md) for acknowledgement, retry and health
+rules. Retained history has no automatic deletion policy.

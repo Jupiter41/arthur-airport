@@ -774,19 +774,15 @@ Triggered: whenever a CarbonRecord is written to Neo4j (flight departure, termin
 
 ---
 
-## 5. Dead letter queue
+## 5. Durable consumer quarantine (RC16)
 
-Failed or unprocessable messages are routed to `{topic}.dlq` (e.g. `flights.events.dlq`). Each DLQ message includes:
-
-```json
-{
-  "original_topic": "flights.events",
-  "original_offset": 10482,
-  "error": "ValidationError: missing field flight_id",
-  "raw_value": "...",
-  "failed_at": "2024-06-15T14:31:05.000Z"
-}
-```
+The [consumer recovery contract](CONSUMER_RECOVERY.md) supersedes the old,
+unimplemented per-topic DLQ example. `consumer.failures` (one partition) carries
+transactional quarantine, recovery-request, recovery, rejection and failed-retry
+alerts. Each retains original consumer group/topic/partition/offset and input
+identity. Alert `sim_time` is the parseable original timestamp, or null for
+malformed input; these transport facts never invent domain simulation time.
+Original bytes and operator audit remain in Neo4j beyond broker retention.
 
 ---
 

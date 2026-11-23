@@ -1,5 +1,7 @@
 # analysis-service — execution contract
 
+Consumer failure handling follows the [RC16 durable quarantine and ordered recovery contract](../../architecture/CONSUMER_RECOVERY.md).
+
 Build identity and readiness follow the [RC14 immutable deployment contract](../../infra/DOCKER.md#coherent-builds-and-rollout-rc14-2026-11-20), including `GET /build`.
 
 Port: 8007. Consumes domain facts, detects bottlenecks, projects interventions,
