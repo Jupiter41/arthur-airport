@@ -7,6 +7,7 @@ States: scheduled, boarding, delayed, departed, airborne, approach, landed, taxi
 Terminal states: at_gate (arrivals complete), arrived (departures at destination), cancelled
 """
 
+from _common.sim_time import parse_sim_time
 import logging
 from datetime import datetime, timedelta
 
@@ -113,10 +114,10 @@ def _parse_time(value) -> datetime | None:
         return None
     if isinstance(value, datetime):
         # Strip timezone info to keep everything naive for comparison
-        return value.replace(tzinfo=None)
+        return parse_sim_time(value)
     try:
         dt = datetime.fromisoformat(str(value))
-        return dt.replace(tzinfo=None)
+        return parse_sim_time(dt)
     except (ValueError, TypeError):
         return None
 

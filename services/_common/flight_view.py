@@ -22,6 +22,7 @@ change while the sim runs. Graph reads keyed by flight *identity* (``ON_FLIGHT``
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from _common.sim_time import parse_sim_time
 from typing import Any, Callable, Iterable
 
 FIELDS = (
@@ -44,14 +45,7 @@ TERMINAL_STATUSES = frozenset({"departed", "airborne", "arrived", "completed", "
 def _iso(value: Any) -> str | None:
     if value is None or value == "":
         return None
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None).isoformat()
-    text = str(value)
-    if text.endswith("Z"):
-        text = text[:-1]
-    if "+" in text[10:]:
-        text = text[:10] + text[10:].split("+", 1)[0]
-    return text
+    return parse_sim_time(value).isoformat()
 
 
 class FlightView:
@@ -146,7 +140,7 @@ class FlightView:
         self.ready = True
 
     def evict(self, now: datetime) -> int:
-        cutoff = (now.replace(tzinfo=None) - timedelta(hours=EVICT_AFTER_H)).isoformat()
+        cutoff = (parse_sim_time(now) - timedelta(hours=EVICT_AFTER_H)).isoformat()
         gone = [fid for fid, f in self.flights.items()
                 if fid not in self.recovery_ids and f.get("status") in TERMINAL_STATUSES
                 and (f.get("actual_time") or f.get("estimated_time") or f.get("scheduled_time") or "") < cutoff]
@@ -208,7 +202,7 @@ BOOTSTRAP_GATES_QUERY = "MATCH (g:Gate) RETURN g.id AS id, g.terminal_id AS term
 async def bootstrap(view: FlightView, get_driver: Callable[[], Any], stamp: datetime | None,
                     now: datetime | None = None) -> int:
     """One-time snapshot at startup (bootstrap only; the view is event-fed after)."""
-    centre = (now or stamp or datetime(2024, 6, 15)).replace(tzinfo=None)
+    centre = parse_sim_time(now or stamp or datetime(2024, 6, 15))
     async with get_driver().session() as session:
         gates = await (await session.run(BOOTSTRAP_GATES_QUERY)).data()
         rows = await (await session.run(

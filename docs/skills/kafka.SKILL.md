@@ -17,7 +17,7 @@
 | `incidents.alerts` | incident-service | `incident_id` | 3 |
 | `incidents.inject` | api-gateway (manual) | — | 1 |
 
-Consumer groups: `flight-svc`, `pax-svc`, `bag-svc`, `weather-svc`, `inc-svc`, `api-gateway`
+Consumer groups: `flight-svc`, `pax-svc`, `bag-svc`, `weather-svc`, `inc-svc`, and an ephemeral `api-gateway-<uuid>` group per live relay attempt
 
 Full event schemas → `docs/architecture/EVENT_BUS.md`
 

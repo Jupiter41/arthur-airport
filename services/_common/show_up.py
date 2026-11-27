@@ -9,6 +9,7 @@ sent to security at T-45). See passenger SPEC §3 "Check-in queue".
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 import hashlib
 import random
@@ -28,9 +29,9 @@ def _naive(value: str | datetime | None) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
+        return parse_sim_time(value)
     try:
-        return datetime.fromisoformat(str(value)).replace(tzinfo=None)
+        return parse_sim_time(str(value))
     except (TypeError, ValueError):
         return None
 

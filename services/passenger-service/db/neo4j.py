@@ -1,5 +1,6 @@
 """Neo4j async driver and Passenger persistence for passenger-service."""
 
+from _common.sim_time import parse_sim_time
 import logging
 import os
 from datetime import datetime
@@ -543,7 +544,7 @@ async def apply_tick_atomic(
         revision = row["revision"] if row else 1
         if last_tick is not None:
             try:
-                last_dt = datetime.fromisoformat(str(last_tick)).replace(tzinfo=None)
+                last_dt = parse_sim_time(str(last_tick))
             except (ValueError, TypeError):
                 last_dt = None
             if last_dt is not None and tick_sim_time <= last_dt:
@@ -642,7 +643,7 @@ async def read_tick_checkpoint() -> datetime | None:
     if not row or row["last_tick"] is None:
         return None
     try:
-        return datetime.fromisoformat(str(row["last_tick"])).replace(tzinfo=None)
+        return parse_sim_time(str(row["last_tick"]))
     except (ValueError, TypeError):
         return None
 
@@ -734,7 +735,7 @@ def _with_flight(row: dict, flight_key: str = "flight_id") -> dict:
 def reconciliation_groups(sim_time: datetime) -> list[dict]:
     """Finished flights (as consumed from flights.events) and the stale statuses to recover."""
     from _common.flight_view import VIEW
-    now = sim_time.replace(tzinfo=None).isoformat()
+    now = parse_sim_time(sim_time).isoformat()
     groups = []
     for flight in VIEW.flights.values():
         scheduled = flight.get("scheduled_time") or ""
@@ -937,7 +938,7 @@ def connection_inbound_flight_ids(sim_time: datetime) -> list[str]:
     """Arrival flights near ``sim_time`` (FlightView): the connection-check scope."""
     from datetime import timedelta
     from _common.flight_view import VIEW
-    now = sim_time.replace(tzinfo=None)
+    now = parse_sim_time(sim_time)
     start = (now - timedelta(minutes=CONNECTION_LOOKBACK_MIN)).isoformat()
     end = (now + timedelta(minutes=CONNECTION_LOOKAHEAD_MIN)).isoformat()
     return sorted(f["id"] for f in VIEW.select(direction="arrival", estimated_from=start,
@@ -1001,8 +1002,8 @@ def _open_departures(start: str, end: str) -> list[dict]:
 async def get_departure_flights_in_window(sim_time: datetime, window_min: int = 90) -> list[dict]:
     """Departure flights within a time window, grouped by terminal (FlightView, RC4)."""
     from datetime import timedelta
-    start = sim_time.replace(tzinfo=None).isoformat()
-    end = (sim_time.replace(tzinfo=None) + timedelta(minutes=window_min)).isoformat()
+    start = parse_sim_time(sim_time).isoformat()
+    end = (parse_sim_time(sim_time) + timedelta(minutes=window_min)).isoformat()
     groups: dict = {}
     for flight in _open_departures(start, end):
         entry = groups.setdefault(flight.get("terminal_id"), {
@@ -1015,8 +1016,8 @@ async def get_departure_flights_in_window(sim_time: datetime, window_min: int = 
 async def get_forecast_departures(sim_time: datetime, horizon_minutes: int) -> list[dict]:
     """The known departure schedule for forecast windows (FlightView, RC4)."""
     from datetime import timedelta
-    start = sim_time.replace(tzinfo=None).isoformat()
-    end = (sim_time.replace(tzinfo=None) + timedelta(minutes=horizon_minutes)).isoformat()
+    start = parse_sim_time(sim_time).isoformat()
+    end = (parse_sim_time(sim_time) + timedelta(minutes=horizon_minutes)).isoformat()
     return [{"flight_id": f["id"], "estimated_time": f.get("estimated_time") or f.get("scheduled_time"),
              "terminal_id": f.get("terminal_id"), "pax_count": f.get("pax_count")}
             for f in _open_departures(start, end)]

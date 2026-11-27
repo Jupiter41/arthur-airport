@@ -3,6 +3,7 @@
 Nested repository sessions borrow the owning tick transaction; they cannot
 commit it or open a second connection. ContextVars keep REST/outbox tasks out.
 """
+from _common.sim_time import parse_sim_time
 from contextvars import ContextVar
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -79,7 +80,7 @@ async def restore_owner_checkpoint(
         return False
     codec.restore(state, row["document"])
     if row["last_tick"]:
-        state.sim_time = datetime.fromisoformat(row["last_tick"])
+        state.sim_time = parse_sim_time(row["last_tick"])
     return True
 
 
@@ -159,8 +160,8 @@ async def run_tick(
                 await prepare(candidate)
             # External facts may have changed projections since this checkpoint.
             # Reconcile those inputs even when the clock itself is a replay.
-            if row and row["last_tick"] and sim_time <= datetime.fromisoformat(row["last_tick"]):
-                candidate.sim_time = datetime.fromisoformat(row["last_tick"])
+            if row and row["last_tick"] and sim_time <= parse_sim_time(row["last_tick"]):
+                candidate.sim_time = parse_sim_time(row["last_tick"])
                 return candidate, [], []
             await advance(payload, sim_time)
             row = await (await tx.run(

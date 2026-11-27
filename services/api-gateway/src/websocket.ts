@@ -64,6 +64,15 @@ let lastBulkFanOutAt: number = 0;
 // so newly connected clients get an immediate state snapshot
 const latestState: Record<string, object> = {};
 
+export function resetRelay(): void {
+  coalescer.clear();
+  for (const key of Object.keys(latestState)) delete latestState[key];
+  currentSimTime = null;
+  currentSimMode = "REALTIME";
+  lastBulkFanOutAt = 0;
+  for (const client of clients) client.ws.close(1012, "Relay reconnecting");
+}
+
 export function setCurrentSimTime(simTime: string): void {
   currentSimTime = simTime;
 }

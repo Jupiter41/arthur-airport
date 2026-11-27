@@ -11,6 +11,7 @@ from _common._profiler import phase_timer
 from _common.transaction_scope import catch_up_times, current as current_tick, run_tick
 from _common.checkpoint import SnapshotCodec
 from services.security import SecurityCheckpoint
+from _common.sim_time import parse_sim_time
 from _common import kafka_runtime
 from _common.durable_consumer import FailurePolicy
 import logging
@@ -505,7 +506,7 @@ def _validate_envelope(envelope: dict) -> tuple[str, datetime, dict] | None:
         logger.warning("Invalid envelope: missing sim_time for %s", event_type)
         return None
     try:
-        sim_time = datetime.fromisoformat(str(sim_time_str)).replace(tzinfo=None)
+        sim_time = parse_sim_time(sim_time_str)
     except (ValueError, TypeError):
         m_envelope_invalid.labels(reason="unparseable_sim_time").inc()
         logger.warning("Invalid envelope: unparseable sim_time '%s'", sim_time_str)

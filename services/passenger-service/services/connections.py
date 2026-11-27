@@ -7,6 +7,7 @@ Risk levels: ok → watch → at_risk → missed.
 import math
 import os
 from datetime import datetime
+from _common.sim_time import parse_sim_time
 
 from _common.airport_config import load_airport_runtime_config
 
@@ -45,11 +46,7 @@ def compute_time_to_connection(
     """Compute minutes until connecting flight departs."""
     if connection_estimated is None:
         return None
-    if isinstance(connection_estimated, str):
-        connection_estimated = datetime.fromisoformat(
-            str(connection_estimated)
-        ).replace(tzinfo=None)
-    delta = connection_estimated - sim_time
+    delta = parse_sim_time(connection_estimated) - parse_sim_time(sim_time)
     return max(0, int(delta.total_seconds() / 60))
 
 

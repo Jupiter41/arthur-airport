@@ -26,6 +26,7 @@ from models.domain import (
     ResolveRequest,
     TimelineEntry,
 )
+from services.incident_runtime import mutate
 from services.lifecycle import contain_incident, create_incident, resolve_incident
 from services.protocols import get_protocol_manager, PROTOCOL_ACTIONS
 from services.reports import build_report
@@ -124,21 +125,24 @@ async def get_incident_detail(incident_id: str) -> IncidentDetail:
 # ── Inject incident ──────────────────────────────────────────
 
 
-@router.post("/incidents/inject", status_code=201)
-async def inject_incident(req: InjectRequest) -> dict:
+def _required_clock() -> datetime:
     sim_time = get_sim_time()
     if sim_time is None:
         raise HTTPException(status_code=503, detail="Simulation clock not available yet")
+    return sim_time
 
-    incident = await create_incident(
+
+@router.post("/incidents/inject", status_code=201)
+async def inject_incident(req: InjectRequest) -> dict:
+    incident = await mutate(lambda: create_incident(
         type=req.type,
         severity=req.severity,
         location=req.location,
         trigger="manual",
-        sim_time=sim_time,
+        sim_time=_required_clock(),
         description=req.description,
         subtype=req.subtype,
-    )
+    ))
     return incident
 
 
@@ -147,11 +151,7 @@ async def inject_incident(req: InjectRequest) -> dict:
 
 @router.post("/incidents/{incident_id}/contain")
 async def contain_incident_endpoint(incident_id: str, req: ContainRequest) -> dict:
-    sim_time = get_sim_time()
-    if sim_time is None:
-        raise HTTPException(status_code=503, detail="Simulation clock not available yet")
-
-    result = await contain_incident(incident_id, sim_time, req.note)
+    result = await mutate(lambda: contain_incident(incident_id, _required_clock(), req.note))
     if not result:
         raise HTTPException(status_code=404, detail="Incident not found or cannot be contained")
     return result
@@ -162,11 +162,7 @@ async def contain_incident_endpoint(incident_id: str, req: ContainRequest) -> di
 
 @router.post("/incidents/{incident_id}/resolve")
 async def resolve_incident_endpoint(incident_id: str, req: ResolveRequest) -> dict:
-    sim_time = get_sim_time()
-    if sim_time is None:
-        raise HTTPException(status_code=503, detail="Simulation clock not available yet")
-
-    result = await resolve_incident(incident_id, sim_time, req.note)
+    result = await mutate(lambda: resolve_incident(incident_id, _required_clock(), req.note))
     if not result:
         raise HTTPException(status_code=404, detail="Incident not found or cannot be resolved")
     return result

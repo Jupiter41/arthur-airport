@@ -3,6 +3,7 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
+from _common import outbox, retention
 from _common.build_identity import install_build_identity
 from _common.failure_routes import install_failure_routes
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -10,13 +11,16 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from db.neo4j import (
     check_neo4j,
+    get_driver,
     close_neo4j,
     create_constraints_and_indexes,
     wait_for_neo4j,
 )
-from kafka.consumer import run_consumer, stop_consumer, is_consumer_running, set_ws_broadcast, get_sim_time
+from kafka.consumer import initialize_runtime, run_consumer, stop_consumer, is_consumer_running, set_ws_broadcast, get_sim_time
 from kafka.producer import (
     check_kafka,
+    publish_confirmed,
+    publish_batch_confirmed,
     close_kafka_producer,
     init_kafka_producer,
     wait_for_kafka,
@@ -67,9 +71,18 @@ async def lifespan(app: FastAPI):
     await create_constraints_and_indexes()
 
     # 5. Register WebSocket broadcast callback
+    await initialize_runtime()
     set_ws_broadcast(ws_broadcast)
 
     # 6. Start Kafka consumer as background task
+    stop_delivery = asyncio.Event()
+    delivery_task = asyncio.create_task(outbox.run(
+        "IncidentOutbox", get_driver, publish_confirmed, stop_delivery,
+        publish_batch_confirmed=publish_batch_confirmed, logger=logger,
+    ))
+    retention_task = asyncio.create_task(retention.run(
+        stop_delivery, [lambda: retention.prune_inbox(get_driver, "IncidentInbox")], logger=logger,
+    ))
     consumer_task = asyncio.create_task(run_consumer())
 
     def _consumer_done(task: asyncio.Task) -> None:
@@ -86,6 +99,11 @@ async def lifespan(app: FastAPI):
 
     # Shutdown
     stop_consumer()
+    try:
+        await consumer_task
+    finally:
+        stop_delivery.set()
+        await asyncio.gather(delivery_task, retention_task)
     close_kafka_producer()
     await close_neo4j()
     from _common._tracing import shutdown_tracing

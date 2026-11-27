@@ -385,7 +385,7 @@ If an upstream service is unavailable, the gateway returns a partial response wi
 | `JWT_SECRET` | `art-digital-twin-dev` | JWT signing secret |
 | `JWT_EXPIRES_IN` | `86400` | Token TTL in seconds |
 | `KAFKA_BROKERS` | `kafka:9092` | |
-| `KAFKA_GROUP_ID` | `api-gateway` | Consumer group |
+| `KAFKA_GROUP_ID` | `api-gateway` | Prefix for the unique live consumer group |
 | `FLIGHT_SERVICE_URL` | `http://flight-service:8001` | |
 | `PASSENGER_SERVICE_URL` | `http://passenger-service:8002` | |
 | `BAGGAGE_SERVICE_URL` | `http://baggage-service:8003` | |
@@ -419,3 +419,13 @@ If an upstream service is unavailable, the gateway returns a partial response wi
 | `gateway_ws_events_dropped_total` | Counter | Events not sent to browsers, by `reason` (`not_delivered`, `coalesced`) — RC9 |
 | `gateway_upstream_errors_total` | Counter | Upstream errors by service |
 | `gateway_rate_limit_hits_total` | Counter | Rate limit rejections |
+
+### Live relay restart (RC18)
+
+Each Kafka consumer attempt uses a unique group at the latest partition offsets.
+`KAFKA_GROUP_ID` supplies its prefix. The relay commits no offsets. A consumer
+crash starts a fresh subscription. On loss of the subscription the gateway
+discards pending coalesced frames and bootstrap observations and reconnects
+clients. REST supplies owner state across the gap. Only records appended after
+the new subscription starts feed the live stream. Historical playback belongs
+to a separate consumer.

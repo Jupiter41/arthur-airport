@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, it, mock } from "node:test";
 import assert from "node:assert/strict";
-import { Kafka, Consumer } from "kafkajs";
+import { Kafka, Consumer, ConsumerConfig, ConsumerRunConfig, ConsumerSubscribeTopics } from "kafkajs";
 import { setupKafka, shutdownKafka, isKafkaConnected, isKafkaFresh, getLastMessageAt } from "./kafka";
 
 type Listener = (event: { payload: { restart: boolean } }) => void;
@@ -11,10 +11,14 @@ class FakeConsumer {
   disconnected = false;
   failSubscribe = false;
   async connect(): Promise<void> { /* transport connection precedes membership */ }
-  async subscribe(): Promise<void> {
+  groupId = "";
+  subscription?: ConsumerSubscribeTopics;
+  runConfig?: ConsumerRunConfig;
+  async subscribe(options: ConsumerSubscribeTopics): Promise<void> {
+    this.subscription = options;
     if (this.failSubscribe) throw new Error("UNKNOWN_TOPIC_OR_PARTITION");
   }
-  async run(): Promise<void> { this.emit("join"); }
+  async run(options: ConsumerRunConfig): Promise<void> { this.runConfig = options; this.emit("join"); }
   async disconnect(): Promise<void> { this.disconnected = true; this.emit("disconnect"); }
   on(event: string, listener: Listener): void { this.listeners.set(event, listener); }
   emit(event: string, restart = false): void { this.listeners.get(event)?.({ payload: { restart } }); }
@@ -24,8 +28,9 @@ let attempts: FakeConsumer[];
 beforeEach(() => {
   attempts = [];
   mock.timers.enable({ apis: ["setTimeout"] });
-  mock.method(Kafka.prototype, "consumer", () => {
+  mock.method(Kafka.prototype, "consumer", (options: ConsumerConfig) => {
     const next = new FakeConsumer();
+    next.groupId = options.groupId;
     attempts.push(next);
     return next as unknown as Consumer;
   });
@@ -39,8 +44,9 @@ async function retry(): Promise<void> {
 
 it("replaces a failed subscription and restores readiness after broker recovery", async () => {
   mock.restoreAll();
-  mock.method(Kafka.prototype, "consumer", () => {
+  mock.method(Kafka.prototype, "consumer", (options: ConsumerConfig) => {
     const next = new FakeConsumer();
+    next.groupId = options.groupId;
     next.failSubscribe = attempts.length === 0;
     attempts.push(next);
     return next as unknown as Consumer;
@@ -87,4 +93,16 @@ it("shutdown cancels queued replacement after a crash", async () => {
   await retry();
   assert.equal(attempts.length, 1);
   assert.equal(isKafkaConnected(), false);
+});
+
+it("starts each replacement at latest without reusing or committing offsets", async () => {
+  await setupKafka();
+  attempts[0].emit("crash", false);
+  await retry();
+  assert.equal(attempts.length, 2);
+  assert.notEqual(attempts[0].groupId, attempts[1].groupId);
+  for (const attempt of attempts) {
+    assert.equal(attempt.subscription?.fromBeginning, false);
+    assert.equal(attempt.runConfig?.autoCommit, false);
+  }
 });

@@ -98,6 +98,30 @@ jobs:
       - name: Run unit tests
         run: python -m pytest tests/unit/ -v --tb=short
 
+  relay-atomicity:
+    name: Live relay restart and weather/incident crash replay
+    runs-on: ubuntu-latest
+    env:
+      RC1819_DISPOSABLE: "1"
+      COMPOSE_PROJECT_NAME: art-rc1819
+      COMPOSE_FILE: docker-compose.yml:tests/relay_atomicity/infra.compose.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install pytest -r services/weather-service/requirements.txt -r services/incident-service/requirements.txt
+      - run: npm ci && npm run build
+        working-directory: services/api-gateway
+      - run: docker compose up -d --wait neo4j kafka
+      - run: docker compose run --rm --no-deps kafka-init
+      - run: python -m pytest tests/relay_atomicity -q --tb=short
+      - if: always()
+        run: docker compose down
+
   # The real Compose stack is required. Missing services/skipped tests fail.
   full-stack:
     name: Build and validate every service

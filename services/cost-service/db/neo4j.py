@@ -8,6 +8,7 @@ from _common import neo4j_client
 logger = structlog.get_logger(__name__)
 
 CONSTRAINTS = [
+    "CREATE CONSTRAINT cost_pending_id IF NOT EXISTS FOR (p:CostPendingInput) REQUIRE p.id IS UNIQUE",
     "CREATE CONSTRAINT cost_record_id IF NOT EXISTS FOR (c:CostRecord) REQUIRE c.id IS UNIQUE",
     "CREATE CONSTRAINT carbon_record_id IF NOT EXISTS FOR (c:CarbonRecord) REQUIRE c.id IS UNIQUE",
     "CREATE CONSTRAINT cost_inbox_id IF NOT EXISTS FOR (c:CostInbox) REQUIRE c.id IS UNIQUE",
@@ -16,6 +17,7 @@ CONSTRAINTS = [
 ]
 
 INDEXES = [
+    "CREATE INDEX cost_pending_time IF NOT EXISTS FOR (p:CostPendingInput) ON (p.sim_time)",
     # RC1: inbox markers age out past Kafka retention (_common/retention.py).
     "CREATE INDEX costinbox_seen_at IF NOT EXISTS FOR (c:CostInbox) ON (c.seen_at)",
     "CREATE INDEX cost_record_day_category IF NOT EXISTS FOR (c:CostRecord) ON (c.sim_day, c.category)",

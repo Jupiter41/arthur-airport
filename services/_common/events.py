@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 from uuid import uuid4
 
+from _common.sim_time import parse_sim_time
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -32,6 +34,11 @@ class EventEnvelope(BaseModel):
     sim_time: datetime
     producer: str
     payload: dict
+
+    @field_validator("sim_time")
+    @classmethod
+    def normalize_sim_time(cls, value: datetime) -> datetime:
+        return parse_sim_time(value)
 
     @classmethod
     def build(
@@ -249,6 +256,11 @@ class IncidentCreatedPayload(BaseModel):
     started_at: Optional[datetime] = None
 
 
+class IncidentTTRChangedPayload(BaseModel):
+    incident_id: str
+    ttr_remaining: int = Field(ge=0)
+
+
 class IncidentStatusChangedPayload(BaseModel):
     incident_id: str
     previous_status: str
@@ -318,6 +330,7 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "WeatherStateChanged": WeatherStateChangedPayload,
     "METARIssued": METARIssuedPayload,
     "IncidentCreated": IncidentCreatedPayload,
+    "IncidentTTRChanged": IncidentTTRChangedPayload,
     "IncidentStatusChanged": IncidentStatusChangedPayload,
     "IncidentCascaded": IncidentCascadedPayload,
     "IncidentAlert": IncidentAlertPayload,

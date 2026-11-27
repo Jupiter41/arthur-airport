@@ -12,6 +12,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from neo4j.exceptions import ClientError
+from _common.sim_time import parse_sim_time
 
 
 class InvalidEnvelope(ValueError):
@@ -59,7 +60,7 @@ class BrokerInput:
                     raise ValueError("event_type is required")
                 if not isinstance(envelope.get("sim_time"), str):
                     raise ValueError("sim_time is required")
-                datetime.fromisoformat(envelope["sim_time"].replace("Z", "+00:00"))
+                parse_sim_time(envelope["sim_time"])
                 if envelope["event_type"] == "SimClockTick" and self.topic != "sim.clock":
                     raise ValueError("Clock inputs must originate on sim.clock")
             if "command_type" not in envelope:

@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { Kafka, Consumer, EachMessagePayload } from "kafkajs";
 import {
   fanOut,
   setCurrentSimTime,
+  resetRelay,
   cacheLatestEvent,
   setSimMode,
 } from "./websocket";
@@ -67,7 +69,7 @@ export function setupKafka(): Promise<void> {
 
 async function startAttempt(): Promise<void> {
   const brokers = (process.env.KAFKA_BROKERS ?? "kafka:9092").split(",");
-  const groupId = process.env.KAFKA_GROUP_ID ?? "api-gateway";
+  const groupId = `${process.env.KAFKA_GROUP_ID ?? "api-gateway"}-${randomUUID()}`;
 
   const kafka = new Kafka({
     clientId: "api-gateway",
@@ -82,9 +84,10 @@ async function startAttempt(): Promise<void> {
   consumer = null;
   connected = false;
   lastHeartbeatAt = null;
+  lastMessageAt = null;
   if (previous) await previous.disconnect().catch(err => console.error("[Kafka] Disconnect failed:", err));
   if (stopping) return;
-  const next = kafka.consumer({ groupId });
+  const next = kafka.consumer({ groupId, retry: { restartOnFailure: async () => false } });
   consumer = next;
   next.on(next.events.GROUP_JOIN, () => {
     if (consumer !== next || stopping) return;
@@ -95,12 +98,16 @@ async function startAttempt(): Promise<void> {
     if (consumer === next && connected) lastHeartbeatAt = Date.now();
   });
   next.on(next.events.DISCONNECT, () => {
-    if (consumer === next) connected = false;
+    if (consumer === next) {
+      connected = false;
+      resetRelay();
+    }
   });
   next.on(next.events.CRASH, event => {
     if (consumer !== next || stopping) return;
     connected = false;
-    // KafkaJS owns retriable runtime crashes; replace only when it gives up.
+    resetRelay();
+    // Runtime restarts are disabled so replacement starts at the live edge.
     if (!event.payload.restart) scheduleRetry();
   });
 
@@ -113,7 +120,9 @@ async function startAttempt(): Promise<void> {
     if (stopping || consumer !== next) return;
 
     await next.run({
+      autoCommit: false,
       eachMessage: async ({ topic, message }: EachMessagePayload) => {
+        if (stopping || consumer !== next) return;
         lastMessageAt = Date.now();
         try {
           const value = message.value?.toString();
@@ -168,5 +177,6 @@ export async function shutdownKafka(): Promise<void> {
   consumer = null;
   connected = false;
   lastHeartbeatAt = null;
+  resetRelay();
   if (current) await current.disconnect();
 }

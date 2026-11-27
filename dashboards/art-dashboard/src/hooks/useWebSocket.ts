@@ -351,6 +351,11 @@ export function useWebSocket() {
             return;
           }
 
+          if (data.type === "subscribed") {
+            void queryClient.refetchQueries({ type: "active" });
+            return;
+          }
+
           // Snapshot on connect
           if (data.type === "snapshot") {
             if (data.sim_time) {
@@ -377,6 +382,10 @@ export function useWebSocket() {
         };
 
         ws.onclose = () => {
+          if (wsRef.current !== ws) return;
+          cancelAnimationFrame(rafHandle.current);
+          rafHandle.current = 0;
+          pendingEvents.current = [];
           clearTimeout(heartbeatTimer.current);
           useConnectionStore
             .getState()

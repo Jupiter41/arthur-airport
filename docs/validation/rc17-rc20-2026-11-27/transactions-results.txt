@@ -1,0 +1,18 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Users\arthu\Downloads\Programmation\arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collected 69 items
+
+tests\live_transactions\test_domain_transactions.py .................... [ 28%]
+.........                                                                [ 42%]
+tests\live_transactions\test_projection_recovery.py ........             [ 53%]
+tests\live_transactions\test_rc11_resilience.py .......                  [ 63%]
+tests\live_transactions\test_rc15_contracts.py ...                       [ 68%]
+tests\live_transactions\test_rc16_failures.py ........                   [ 79%]
+tests\live_transactions\test_rc1_retention.py ..                         [ 82%]
+tests\live_transactions\test_rc78_observations.py ............           [100%]
+
+- generated xml file: C:\Users\arthu\Downloads\Programmation\arthur-airport\tmp-run\rc1720-transactions.xml -
+======================= 69 passed in 1281.71s (0:21:21) =======================

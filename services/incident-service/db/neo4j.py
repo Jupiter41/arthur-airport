@@ -3,18 +3,23 @@
 import logging
 from datetime import datetime
 
-from _common import neo4j_client
+from _common import neo4j_client, retention
+from _common.transaction_scope import TransactionDriver, current
 
 logger = logging.getLogger(__name__)
 
 CONSTRAINTS = [
+    "CREATE CONSTRAINT incidentruntime_id IF NOT EXISTS FOR (n:IncidentRuntime) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT incidentoutbox_id IF NOT EXISTS FOR (n:IncidentOutbox) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT incidentinbox_id IF NOT EXISTS FOR (n:IncidentInbox) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT incident_id IF NOT EXISTS FOR (i:Incident) REQUIRE i.id IS UNIQUE",
 ]
 
 INDEXES = [
+    "CREATE INDEX incident_delivery IF NOT EXISTS FOR (n:IncidentOutbox) ON (n.revision, n.position)",
     "CREATE INDEX incident_type IF NOT EXISTS FOR (i:Incident) ON (i.type)",
     "CREATE INDEX incident_status IF NOT EXISTS FOR (i:Incident) ON (i.status)",
-]
+] + retention.inbox_indexes("IncidentInbox")
 
 
 async def init_neo4j() -> None:
@@ -26,7 +31,8 @@ async def close_neo4j() -> None:
 
 
 def get_driver():
-    return neo4j_client.get_driver()
+    scope = current.get()
+    return TransactionDriver(scope) if scope else neo4j_client.get_driver()
 
 
 async def check_neo4j() -> bool:
@@ -233,17 +239,24 @@ async def get_active_incidents_with_ttr() -> list[dict]:
         ]
 
 
-async def update_ttr_remaining(incident_id: str, ttr_remaining: int) -> None:
+async def update_ttr_remaining(incident_id: str, ttr_remaining: int, sim_time: datetime) -> None:
     """Update TTR remaining for an incident."""
     async with get_driver().session() as session:
-        await session.run(
+        result = await session.run(
             """
             MATCH (i:Incident {id: $id})
+            WHERE i.status IN ['active', 'contained']
             SET i.ttr_remaining = $ttr_remaining
+            RETURN i.id AS id
             """,
             id=incident_id,
             ttr_remaining=ttr_remaining,
         )
+        if not await result.single():
+            return
+    from _common.outbox import capture_event
+    capture_event("incidents.events", incident_id, "IncidentTTRChanged", sim_time,
+                  {"incident_id": incident_id, "ttr_remaining": ttr_remaining}, "incident-service")
 
 
 async def update_incident_status(

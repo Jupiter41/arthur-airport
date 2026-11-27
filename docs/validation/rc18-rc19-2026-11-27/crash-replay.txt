@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Users\arthu\Downloads\Programmation\arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collected 4 items
+
+tests\relay_atomicity\test_closeout.py 25 retained historical flight updates, 0 delivered or bootstrapped; current update received.
+....
+
+- generated xml file: C:\Users\arthu\Downloads\Programmation\arthur-airport\tmp-run\rc1819-live.xml -
+======================== 4 passed in 107.21s (0:01:47) ========================

@@ -526,3 +526,14 @@ minutes resolves an existing congestion incident at that terminal. Missing,
 invalid, frozen or older-than-incident observations must not declare recovery.
 A queue update never creates a congestion incident; detection keeps its existing
 consecutive-threshold rule. All resolutions use the existing lifecycle events.
+
+### Atomic incident lifecycle (RC19)
+
+Each relevant input or REST mutation serializes on the incident runtime record.
+Graph changes, cascade scheduling, finite TTR updates, child resolution,
+alerts, receipts and the owner checkpoint commit with the IncidentOutbox.
+IncidentInbox deduplicates input event IDs and the committed clock fences
+replayed ticks. A command redelivery may repeat its stored receipt. Each TTR
+change emits IncidentTTRChanged on incidents.events with incident_id and
+ttr_remaining. Delivery retains the original envelopes and partition keys
+until broker acknowledgement. REST and local WebSockets expose committed state.

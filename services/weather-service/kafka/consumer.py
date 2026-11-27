@@ -16,7 +16,10 @@ from uuid import uuid4
 
 from confluent_kafka import Consumer
 
+from _common.sim_time import parse_sim_time
 from _common import kafka_runtime
+from _common.checkpoint import SnapshotCodec
+from _common.transaction_scope import current, restore_owner_checkpoint, run_tick
 from _common.durable_consumer import FailurePolicy
 from _common.consumer_health import ConsumerHealthTracker
 from _common.data_sources import DataSourceRegistry, SimulatedSourceAdapter, SourceHealth
@@ -127,6 +130,19 @@ class WeatherConsumerState:
             logger.info("Weather source: live METAR from %s", live_icao)
         else:
             logger.info("Weather source: simulated (FSM)")
+
+    @property
+    def rng_state(self) -> tuple:
+        return self.rng.getstate()
+
+    @rng_state.setter
+    def rng_state(self, value: tuple) -> None:
+        self.rng = random.Random()
+        self.rng.setstate(value)
+
+    @property
+    def last_tick_sim_time(self) -> datetime | None:
+        return self.sim_time
 
     def get_current_state(self) -> dict:
         """Return current in-memory weather state for fast access."""
@@ -532,6 +548,11 @@ class WeatherConsumerState:
 # Module-level singleton — used by router and main.py
 _cavok = load_airport_runtime_config().operations.weather_capacity["CAVOK"]
 _state = WeatherConsumerState()
+_checkpoint = SnapshotCodec([WeatherParams, SourceHealth], [
+    "sim_time", "current_category", "current_params", "current_metar", "current_taf",
+    "last_metar_total_min", "last_fsm_hour", "_last_historical_hour", "rng_state",
+    "health", "airport_icao",
+])
 _consumer: Consumer | None = None
 _consumer_running = False
 _consumer_health = ConsumerHealthTracker()
@@ -652,7 +673,7 @@ def _validate_envelope(envelope: dict) -> tuple[str | None, dict, datetime | Non
         return None, {}, None
 
     try:
-        sim_time = datetime.fromisoformat(str(sim_time_str)).replace(tzinfo=None)
+        sim_time = parse_sim_time(sim_time_str)
     except (ValueError, TypeError):
         m_envelope_invalid.labels(reason="invalid_sim_time").inc()
         logger.warning("Invalid envelope: unparseable sim_time=%r", sim_time_str)
@@ -675,7 +696,13 @@ async def _dispatch(envelope: dict) -> None:
 
     match event_type:
         case "SimClockTick":
-            await _state.on_clock_tick(payload, sim_time)
+            from db.neo4j import get_driver
+
+            async def advance(step: dict, at: datetime) -> None:
+                await current.get().state.on_clock_tick(step, at)
+
+            await run_tick("WeatherRuntime", "WeatherOutbox", _state, _checkpoint,
+                           get_driver, advance, payload, sim_time)
         case _:
             pass  # ignore unknown events
 
@@ -683,11 +710,16 @@ async def _dispatch(envelope: dict) -> None:
 _TOPICS = ["sim.clock"]
 
 
+async def initialize_runtime() -> None:
+    from db.neo4j import get_driver
+    if not await restore_owner_checkpoint("WeatherRuntime", _state, _checkpoint, get_driver):
+        await _state.initialize_from_neo4j()
+
+
 async def run_consumer() -> None:
     """Main consumer loop — runs as a background asyncio task."""
     from db.neo4j import get_driver
     global _consumer, _consumer_running
-    await _state.initialize_from_neo4j()
     _consumer = _make_consumer()
     _consumer.subscribe(_TOPICS)
     _consumer_running = True

@@ -1,0 +1,67 @@
+{
+  "ready": true,
+  "services": {
+    "flight": {
+      "ready": true,
+      "status": 200
+    },
+    "passenger": {
+      "ready": true,
+      "status": 200
+    },
+    "baggage": {
+      "ready": true,
+      "status": 200
+    },
+    "weather": {
+      "ready": true,
+      "status": 200
+    },
+    "incident": {
+      "ready": true,
+      "status": 200
+    },
+    "sim": {
+      "ready": true,
+      "status": 200
+    },
+    "analysis": {
+      "ready": true,
+      "status": 200
+    },
+    "cost": {
+      "ready": true,
+      "status": 200
+    },
+    "planning": {
+      "ready": true,
+      "status": 200
+    },
+    "gateway": {
+      "ready": true,
+      "status": 200
+    }
+  }
+}
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Users\arthu\Downloads\Programmation\arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collected 74 items
+
+tests\integration\test_financial_rates.py ..                             [  2%]
+tests\integration\test_incident_commands.py ....                         [  8%]
+tests\integration\test_incident_ranking.py .                             [  9%]
+tests\integration\test_ldt_execution.py .....                            [ 16%]
+tests\integration\test_owner_seed_requests.py .                          [ 17%]
+tests\integration\test_passenger_pagination.py .                         [ 18%]
+tests\integration\test_planning_jobs.py .....                            [ 25%]
+tests\integration\test_resilience.py ......                              [ 33%]
+tests\integration\test_rest_endpoints.py ............................... [ 75%]
+..............                                                           [ 94%]
+tests\integration\test_security_projection.py .                          [ 95%]
+tests\integration\test_training_jobs.py ...                              [100%]
+
+- generated xml file: C:\Users\arthu\Downloads\Programmation\arthur-airport\tmp-run\rc1720-integration-remainder.xml -
+======================= 74 passed in 536.12s (0:08:56) ========================

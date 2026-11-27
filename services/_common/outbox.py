@@ -282,6 +282,27 @@ async def run(
                 logger.exception(f"could not delete acked {outbox_label} rows; they will be redelivered")
 
 
+def capture_event(topic: str, key: str | None, event_type: str, sim_time: Any,
+                  payload: dict, producer: str) -> None:
+    """Stage the exact envelope and routing selected by an owner mutation."""
+    from _common.kafka_runtime import build_envelope
+    from _common.transaction_scope import current
+
+    scope = current.get()
+    if scope is None:
+        raise RuntimeError(f"{producer} fact outside owner transaction")
+    envelope = build_envelope(event_type, sim_time, payload, producer)
+    scope.facts.append({"id": envelope["event_id"],
+                        "document": {"topic": topic, "key": key, "envelope": envelope}})
+
+
+def publish_routed_batch(producer: Any, documents: list[dict]) -> None:
+    from _common.kafka_runtime import publish_confirmed_batch
+
+    publish_confirmed_batch(producer, documents, lambda row: row["topic"],
+                            lambda row: row["key"], envelope=lambda row: row["envelope"])
+
+
 def transition_batch_facts(
     event_type: str, sim_time: Any, producer: str, payload: dict[str, list],
     *, grouped_ids: dict[str, str] | None = None, max_items: int = 500,

@@ -16,6 +16,7 @@ clock until its progress itself is ``WATERMARK_STALE_S`` old.
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 import asyncio
 import json
@@ -59,7 +60,7 @@ class WatermarkTracker:
         return beat is not None and now - beat > self.heartbeat_stale_s
 
     def observe(self, owner: str, sim_time: datetime) -> None:
-        sim_time = sim_time.replace(tzinfo=None)
+        sim_time = parse_sim_time(sim_time)
         current = self.marks.get(owner)
         if current is None or sim_time >= current[0]:
             self.marks[owner] = (sim_time, self.clock())
@@ -80,12 +81,12 @@ class WatermarkTracker:
     def blocking(self, next_sim_time: datetime, step_minutes: int = 1) -> list[str]:
         """Live owners more than the allowed lag behind ``next_sim_time``."""
         allowed = timedelta(minutes=max(self.max_lag_min, 2 * step_minutes))
-        target = next_sim_time.replace(tzinfo=None)
+        target = parse_sim_time(next_sim_time)
         return sorted(owner for owner, at in self.live().items() if target - at > allowed)
 
     def status(self, sim_time: datetime) -> dict:
         now = self.clock()
-        current = sim_time.replace(tzinfo=None)
+        current = parse_sim_time(sim_time)
         return {
             owner: {
                 "sim_time": at.isoformat(),

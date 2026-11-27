@@ -303,3 +303,23 @@ Each recommendation includes: `cost_eur`, `saving_eur`, `net_benefit_eur`, `conf
 | `/health`  | Always returns `{"status": "ok"}`                     |
 | `/ready`   | Checks Neo4j + Kafka connectivity                     |
 | `/metrics` | Prometheus metrics via `prometheus-fastapi-instrumentator` |
+
+### Financial input clock boundary (RC17)
+
+Financial effects require a committed consumed simulation clock. Facts ahead
+of that clock by at most one simulated day wait durably in CostPendingInput.
+Inputs before the current epoch origin or over one day ahead raise a rejected
+input error for the durable consumer quarantine. No CostInbox marker or financial
+effect is written for either case. The one-day bound accommodates partition skew.
+
+On the first tick, the epoch origin is midnight UTC of the tick minus
+(day_of_sim - 1) days. Late facts within that epoch remain billable without an age limit and
+retain their original UTC billing date. Clock rewind requires the existing
+whole-graph reset or snapshot restore, which removes or restores CostRuntime,
+pending inputs and inbox with the ledger. An ordinary older tick is ignored and cannot rewind
+the committed financial clock. Replay already in CostInbox remains idempotent.
+Pending records retain their original envelope and drain after clock advancement
+and consumer restart. All decisions use simulation time.
+
+Legacy clock checkpoints are interpreted with the same naive-UTC convention as
+new facts. Billing-day offsets use UTC calendar dates on both sides.

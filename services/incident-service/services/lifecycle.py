@@ -262,8 +262,15 @@ async def resolve_incident(
 
     # Resolve children
     child_ids = await resolve_children(incident_id, sim_time)
+    from services.cascade import get_pending_cascades
+    resolved_ids = {incident_id, *child_ids}
+    pending = get_pending_cascades()
+    pending[:] = [item for item in pending if item[2]["id"] not in resolved_ids]
     for child_id in child_ids:
         child = await get_incident_by_id(child_id)
+        if child and child.get("protocol"):
+            from services.protocols import get_protocol_manager
+            get_protocol_manager().deactivate(child["protocol"], child_id)
         if child and _on_incident_status_changed:
             await _on_incident_status_changed(child, "resolved", sim_time, "parent resolved")
 
@@ -289,7 +296,7 @@ async def tick_ttr(sim_time: datetime, delta_minutes: int = 1) -> None:
         if ttr is None:
             continue
         ttr -= delta_minutes
-        await update_ttr_remaining(incident["id"], ttr)
+        await update_ttr_remaining(incident["id"], max(0, ttr), sim_time)
         if ttr <= 0:
             await resolve_incident(
                 incident["id"], sim_time, note="Auto-resolved: TTR elapsed",
@@ -348,7 +355,7 @@ async def apply_recommendation_ttr_reduction(
                 # Default fallback for truly weather-bound incidents
                 assigned_ttr = 30
             new_ttr = max(0, assigned_ttr - int(assigned_ttr * reduction_pct))
-            await update_ttr_remaining(incident["id"], new_ttr)
+            await update_ttr_remaining(incident["id"], new_ttr, sim_time)
             reduced.append({
                 "incident_id": incident["id"],
                 "incident_type": incident["type"],
@@ -376,7 +383,7 @@ async def apply_recommendation_ttr_reduction(
         # Apply reduction
         reduction_minutes = max(1, int(ttr * reduction_pct))
         new_ttr = max(0, ttr - reduction_minutes)
-        await update_ttr_remaining(incident["id"], new_ttr)
+        await update_ttr_remaining(incident["id"], new_ttr, sim_time)
 
         reduced.append({
             "incident_id": incident["id"],
@@ -409,23 +416,20 @@ async def _link_affects(incident_id: str, location: str, incident_type: str) -> 
     loc_lower = location.lower()
     impact = incident_type.replace("_", " ")
 
-    try:
-        if "runway" in loc_lower:
-            runway_id = location.replace("runway-", "")
-            await create_affects_relationship(incident_id, "Runway", runway_id, impact)
-            flight_ids = await get_flights_on_runway(runway_id)
-            for fid in flight_ids:
-                await create_affects_relationship(incident_id, "Flight", fid, impact)
-            if flight_ids:
-                logger.info("Incident %s AFFECTS runway %s + %d flights", incident_id[:8], runway_id, len(flight_ids))
+    if "runway" in loc_lower:
+        runway_id = location.replace("runway-", "")
+        await create_affects_relationship(incident_id, "Runway", runway_id, impact)
+        flight_ids = await get_flights_on_runway(runway_id)
+        for fid in flight_ids:
+            await create_affects_relationship(incident_id, "Flight", fid, impact)
+        if flight_ids:
+            logger.info("Incident %s AFFECTS runway %s + %d flights", incident_id[:8], runway_id, len(flight_ids))
 
-        if "gate" in loc_lower:
-            gate_id = location.replace("gate-", "")
-            await create_affects_relationship(incident_id, "Gate", gate_id, impact)
-            flight_ids = await get_flights_at_gate(gate_id)
-            for fid in flight_ids:
-                await create_affects_relationship(incident_id, "Flight", fid, impact)
-            if flight_ids:
-                logger.info("Incident %s AFFECTS gate %s + %d flights", incident_id[:8], gate_id, len(flight_ids))
-    except Exception as e:
-        logger.error("Failed to create AFFECTS links for incident %s: %s", incident_id[:8], e)
+    if "gate" in loc_lower:
+        gate_id = location.replace("gate-", "")
+        await create_affects_relationship(incident_id, "Gate", gate_id, impact)
+        flight_ids = await get_flights_at_gate(gate_id)
+        for fid in flight_ids:
+            await create_affects_relationship(incident_id, "Flight", fid, impact)
+        if flight_ids:
+            logger.info("Incident %s AFFECTS gate %s + %d flights", incident_id[:8], gate_id, len(flight_ids))

@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-27",
+  "closed": [
+    "RC17",
+    "RC20"
+  ],
+  "unit_passed": 1536,
+  "final_financial_regressions_passed": 105,
+  "integration_unique_passed": 143,
+  "integration_evidence": "integration-latest.xml, selected from two final batches after fixture correction",
+  "independent_transactions_passed": 69,
+  "dashboard_passed": 121,
+  "gateway_passed": 48,
+  "financial_clock_broker_passed": 1,
+  "runtime_images_verified": 11,
+  "policy": {
+    "naive_timestamps": "UTC",
+    "maximum_deferred_lead_sim_days": 1,
+    "epoch": "Financial graph reset/snapshot restore with a consumed-clock origin"
+  },
+  "implementation": "Uncommitted workspace, dirty image provenance retained"
+}

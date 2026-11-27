@@ -1,0 +1,11 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Users\arthu\Downloads\Programmation\arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collected 1 item
+
+tests\relay_atomicity\test_financial_clock.py .                          [100%]
+
+- generated xml file: C:\Users\arthu\Downloads\Programmation\arthur-airport\tmp-run\rc1720-live.xml -
+============================= 1 passed in 29.01s ==============================

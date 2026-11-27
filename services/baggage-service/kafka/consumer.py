@@ -8,6 +8,7 @@ On each tick: advances conveyor pipeline, inducts new bags, screens items.
 from _common.transaction_scope import catch_up_times, current as current_tick, run_tick, bind_transaction
 from _common.checkpoint import SnapshotCodec
 from services.conveyor import TransitBag, ZoneState
+from _common.sim_time import parse_sim_time
 from _common import kafka_runtime
 from _common.durable_consumer import FailurePolicy
 import logging
@@ -262,7 +263,7 @@ def _validate_envelope(envelope: dict) -> tuple[str, datetime, dict] | None:
         logger.warning("Invalid envelope: missing sim_time for %s", event_type)
         return None
     try:
-        sim_time = datetime.fromisoformat(str(sim_time_str)).replace(tzinfo=None)
+        sim_time = parse_sim_time(sim_time_str)
     except (ValueError, TypeError):
         m_envelope_invalid.labels(reason="unparseable_sim_time").inc()
         logger.warning("Invalid envelope: unparseable sim_time '%s'", sim_time_str)
@@ -985,7 +986,7 @@ async def _plan_induction(plan: _TickPlan, sim_time: datetime, delta_minutes: in
             est_time_str = bag.get("estimated_time")
             if est_time_str:
                 try:
-                    est_time = datetime.fromisoformat(str(est_time_str)).replace(tzinfo=None)
+                    est_time = parse_sim_time(est_time_str)
                     if est_time - sim_time > INDUCTION_WINDOW:
                         continue
                 except (ValueError, TypeError):

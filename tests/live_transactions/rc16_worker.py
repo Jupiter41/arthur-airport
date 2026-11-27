@@ -54,7 +54,7 @@ async def main():
     elif mode == "seed":
         await query("MATCH(n) WHERE n.id STARTS WITH 'g1-' DETACH DELETE n")
         for label in ["PassengerRuntime", "PassengerInbox", "PassengerOutbox", "CostRuntime", "CostInbox",
-                      "CostOutbox", "CostRecord", "CarbonRecord"]:
+                      "CostOutbox", "CostRecord", "CarbonRecord", "CostPendingInput"]:
             await query(f"MATCH(n:{label}) DETACH DELETE n")
         await query("MATCH(n) WHERE n.consumer_group STARTS WITH 'rc16-' DETACH DELETE n")
         await db.create_constraints_and_indexes()
@@ -65,6 +65,14 @@ async def main():
             "location_zone:'remote-origin',special_assistance:false,connection:false})-[:ON_FLIGHT]->(f)",
             direction="arrival" if OWNER == "passenger" else "departure",
             status="airborne" if OWNER == "passenger" else "departed")
+        if OWNER == "cost":
+            from services import ledger
+
+            async def no_effects(event):
+                pass
+
+            await ledger.process({"event_id": "g1-rc16-clock", "event_type": "SimClockTick",
+                "sim_time": "2100-01-01T12:00:00", "payload": {"day_of_sim": 1}}, no_effects)
         result = {"seeded": True}
     elif mode == "publish":
         producer = Producer({"bootstrap.servers": "kafka:9092", "enable.idempotence": True})

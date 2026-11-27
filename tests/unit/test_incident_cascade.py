@@ -8,7 +8,6 @@ CASCADE_MAX_DEPTH = _casc.CASCADE_MAX_DEPTH
 CASCADE_RULES = _casc.CASCADE_RULES
 SEVERITY_RANK = _casc.SEVERITY_RANK
 _check_and_mark_cascaded = _casc._check_and_mark_cascaded
-_cascaded_incidents = _casc._cascaded_incidents
 
 
 class TestCascadeConstants:
@@ -130,12 +129,10 @@ class TestCascadeDuplicatePrevention:
     """Verify idempotency of cascade evaluation."""
 
     def test_mark_cascaded(self):
-        _cascaded_incidents.clear()
         assert _check_and_mark_cascaded("test-id-1") is False  # First time
         assert _check_and_mark_cascaded("test-id-1") is True   # Duplicate
 
     def test_different_ids_not_duplicate(self):
-        _cascaded_incidents.clear()
         assert _check_and_mark_cascaded("id-a") is False
         assert _check_and_mark_cascaded("id-b") is False
 

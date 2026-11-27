@@ -1185,3 +1185,18 @@ The bag/scan label changes, proven identity backfills, counters and outbox fact
 commit together. It neither claims collection nor fabricates passenger links.
 The owner migration is restart-idempotent. This audit fact is retained on Kafka;
 it is not a per-entity dashboard stream or a financial baggage transition.
+
+### Incident countdown observation (RC19)
+
+`IncidentTTRChanged` on `incidents.events` is keyed by incident ID. Its payload
+contains `incident_id` and integer `ttr_remaining` in simulated minutes. A
+countdown that expires stages zero and its resolution facts in one transaction.
+
+### Simulation timestamp convention (RC20)
+
+Naive timestamps represent UTC. Convert aware instants to UTC before choosing
+the internal naive representation. Browser simulation clocks interpret naive
+timestamps as UTC and display UTC labels. Preserve offsets when parsing.
+
+FinancialInputDeferred on cost.events carries source_event_id and the input's
+sim_time. It signals durable waiting for a consumed clock, with no billing effect.

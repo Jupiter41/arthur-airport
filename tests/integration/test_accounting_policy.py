@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 COST_CHECK = r'''
 import asyncio, json
+from datetime import datetime
 from uuid import uuid4
 from db import neo4j as db, queries
 from services import ledger, cost_engine, valuation
@@ -24,7 +25,10 @@ async def run():
     original_day = cost_engine.get_running_totals()['sim_day']
     day = 700000 + int(uuid4().hex[:5], 16)
     fid, tid = 'synthetic-g2-' + str(uuid4()), 'synthetic-g2-' + str(uuid4())
-    clock = '2026-01-01T12:00:00Z'
+    async with db.get_driver().session() as session:
+        runtime = await (await session.run("MATCH(s:CostRuntime {id:'latest'}) RETURN s.document AS document")).single()
+    clock = json.loads(runtime["document"])["clock_date"]
+    clock_hour = datetime.fromisoformat(clock).hour
     async with db.get_driver().session() as session:
         await (await session.run('CREATE (:Flight {id: $fid}), (:Terminal {id: $tid})', fid=fid, tid=tid)).consume()
     rows = [('landing_fee', 1000, False), ('landing_fee', 1000, True),
@@ -53,8 +57,8 @@ async def run():
         assert flight['airline_cost_eur'] == terminal['airline_cost_eur'] == 26000
         assert flight['net_eur'] == terminal['net_eur'] == 700
         hourly = await get_hourly_curve(day)
-        assert hourly['hours'][12]['cost_eur'] == 300
-        assert hourly['hours'][12]['airline_cost_eur'] == 26000
+        assert hourly['hours'][clock_hour]['cost_eur'] == 300
+        assert hourly['hours'][clock_hour]['airline_cost_eur'] == 26000
         assert (await queries.daily_pnl(db.get_driver(), day))['net_eur'] == 700
         assert valuation.build_ebitda(pnl)['ebitda']['daily_eur'] == 700
         # Simulate an old mixed checkpoint and capture migration fact inside

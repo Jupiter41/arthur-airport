@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-27",
+  "closed": [
+    "RC18",
+    "RC19"
+  ],
+  "unit_passed": 1514,
+  "integration_passed": 143,
+  "crash_replay_passed": 4,
+  "gateway_passed": 48,
+  "dashboard_passed": 117,
+  "gateway_build": "passed",
+  "dashboard_build": "passed",
+  "lint": "passed",
+  "implementation": "uncommitted workspace source, dirty image provenance retained"
+}

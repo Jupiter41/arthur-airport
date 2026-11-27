@@ -297,3 +297,12 @@ without rates use category defaults until the next weather fact. Kafka uses
 ### Source health (RC10, 2026-11-16)
 
 `GET /weather/source` includes the RC10 `health` block (see api-gateway SPEC §5a): `last_observation_at` is the sim time of the latest hourly evaluation; a historical/live lookup that returns nothing (and falls back to the FSM) records `last_error`.
+
+### Atomic weather observations (RC19)
+
+A clock tick commits the WeatherState chain, owner runtime checkpoint and all
+WeatherStateChanged and METARIssued envelopes together. The checkpoint fences
+repeated and older ticks. Startup restores it before consumption. A durable
+WeatherOutbox drains in revision order and retains the original event ID until
+Kafka acknowledges publication. A failed transaction leaves the previous
+weather visible and can be retried.

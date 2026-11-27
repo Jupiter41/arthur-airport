@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "revision": "e7c8367eea99d03a0bf25e8ac61f2cc177437034",
+  "dirty": true,
+  "services": {
+    "analysis-service": {
+      "image": "art-rc1720-build-analysis-service:e7c8367eea99-73fcc94e4df5",
+      "image_id": "sha256:73fcc94e4df528e3df86e73c4202e05009c2b48833d33b92bc0eb32c43ee91f8"
+    },
+    "api-gateway": {
+      "image": "art-rc1720-build-api-gateway:e7c8367eea99-14eda54d3fbd",
+      "image_id": "sha256:14eda54d3fbdf47850026a1a853e52142569d569704ca48b15971d2cdc4038db"
+    },
+    "cost-service": {
+      "image": "art-rc1720-build-cost-service:e7c8367eea99-639ac3338822",
+      "image_id": "sha256:639ac333882298092185e6a528ccff4043182055a08ba014752d7d18ab44d7f1"
+    },
+    "sim-orchestrator": {
+      "image": "art-rc1720-build-sim-orchestrator:e7c8367eea99-1711b7542818",
+      "image_id": "sha256:1711b7542818fecade16bb7d68b8b3982e61daf257c79d73f7c73f6030ea1a71"
+    },
+    "baggage-service": {
+      "image": "art-rc1720-build-baggage-service:e7c8367eea99-d3a085f2cc51",
+      "image_id": "sha256:d3a085f2cc51baa6b2c36b4fa78b2fa50f885e198f93d51d1061052653bdb85c"
+    },
+    "flight-service": {
+      "image": "art-rc1720-build-flight-service:e7c8367eea99-79df700d40fc",
+      "image_id": "sha256:79df700d40fce5b948570753c82b127898a19fe5011e729b870e3a1580908b5e"
+    },
+    "incident-service": {
+      "image": "art-rc1720-build-incident-service:e7c8367eea99-bf587de7e86f",
+      "image_id": "sha256:bf587de7e86f5082ff67e0ca4b590384097213fad80097384079a839a971da99"
+    },
+    "passenger-service": {
+      "image": "art-rc1720-build-passenger-service:e7c8367eea99-01d9912bc101",
+      "image_id": "sha256:01d9912bc101186adfb9c860d6013892568e921b74ee9eb06f1cb245255d9b9e"
+    },
+    "weather-service": {
+      "image": "art-rc1720-build-weather-service:e7c8367eea99-370141963d1c",
+      "image_id": "sha256:370141963d1cf8b9c2d2303a1754e3cb782cb59ebc184c3b3c10dbb974bab698"
+    },
+    "dashboard": {
+      "image": "art-rc1720-build-dashboard:e7c8367eea99-4a4d1aec2ec6",
+      "image_id": "sha256:4a4d1aec2ec6282b50073a04539fee7a21929ca7f301cc68b27e98b6adef8345"
+    },
+    "planning-service": {
+      "image": "art-rc1720-build-planning-service:e7c8367eea99-59aac73b7f26",
+      "image_id": "sha256:59aac73b7f2614106e83e1052f39cd639e9afa0ce0e12a49bb46aa75ea86191f"
+    }
+  }
+}

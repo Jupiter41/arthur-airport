@@ -14,6 +14,7 @@ import random
 from datetime import datetime, timedelta
 from typing import Callable, Awaitable
 
+from _common.sim_time import parse_sim_time
 from _common import kafka_runtime
 from _common.durable_consumer import FailurePolicy
 from _common import outbox as outbox_common
@@ -368,7 +369,7 @@ def _validate_envelope(envelope: dict) -> tuple[str | None, dict, datetime | Non
         return None, {}, None
 
     try:
-        sim_time = datetime.fromisoformat(str(sim_time_str)).replace(tzinfo=None)
+        sim_time = parse_sim_time(sim_time_str)
     except (ValueError, TypeError):
         m_envelope_invalid.labels(reason="invalid_sim_time").inc()
         logger.warning("Invalid envelope: unparseable sim_time=%r", sim_time_str)

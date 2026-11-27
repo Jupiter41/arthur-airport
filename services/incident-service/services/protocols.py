@@ -45,9 +45,9 @@ class ProtocolManager:
     all others.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, active: dict[str, set[str]] | None = None) -> None:
         # Maps protocol_code → set of incident_ids that activated it
-        self._active: dict[str, set[str]] = {}
+        self._active = active if active is not None else {}
 
     def activate(self, protocol_code: str, incident_id: str) -> str | None:
         """Activate a protocol for an incident. Returns the effective protocol.
@@ -117,12 +117,9 @@ class ProtocolManager:
         self._active.clear()
 
 
-# Module-level singleton
-_protocol_manager = ProtocolManager()
-
-
 def get_protocol_manager() -> ProtocolManager:
-    return _protocol_manager
+    from services.incident_runtime import state
+    return ProtocolManager(state().protocols)
 
 
 def build_alert(incident: dict, sim_time: datetime) -> dict:

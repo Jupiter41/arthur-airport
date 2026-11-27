@@ -9,6 +9,7 @@ the *decision* lives here.
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 from datetime import datetime
 
@@ -118,8 +119,8 @@ def _parse_time(value: datetime | str) -> datetime | None:
     sim_time.
     """
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
+        return parse_sim_time(value)
     try:
-        return datetime.fromisoformat(str(value)).replace(tzinfo=None)
+        return parse_sim_time(value)
     except (ValueError, TypeError):
         return None

@@ -1,0 +1,10 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Users\arthu\Downloads\Programmation\arthur-airport
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collected 8 items / 7 deselected / 1 selected
+
+tests\live_transactions\test_rc16_failures.py .                          [100%]
+
+====================== 1 passed, 7 deselected in 53.02s =======================

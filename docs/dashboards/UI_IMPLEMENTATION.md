@@ -54,3 +54,8 @@ simulation clock, with explicit missing/future-clock states.
 Simulation timestamps without an explicit offset represent UTC. The shell clock
 and incident times must normalize these values before parsing, irrespective of
 the browser's local timezone. Invalid clock evidence displays as unavailable.
+
+### Reconnect across a relay restart (RC18)
+
+After WebSocket resubscription, refresh mounted owner queries to reconcile changes
+during the outage. Discard frames queued on the old socket before reconnecting.

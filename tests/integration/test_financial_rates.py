@@ -26,6 +26,10 @@ async def run():
     try:
         await ledger.initialize()
         if args.get('validate_summary'):
+            async with db.get_driver().session() as session:
+                runtime = await (await session.run(
+                    "MATCH(s:CostRuntime {id:'latest'}) RETURN s.document AS document")).single()
+            clock = json.loads(runtime["document"])["clock_date"]
             from uuid import uuid4
             from math import isclose
             from services import cost_engine, carbon_tracker
@@ -37,16 +41,16 @@ async def run():
                 await cost_engine._write_and_emit({
                     'id': str(uuid4()), 'category': 'staffing', 'amount_eur': 123,
                     'is_revenue': False, 'sim_day': 1,
-                    'sim_time': '2026-01-01T12:00:00Z',
+                    'sim_time': clock,
                     'description': 'Synthetic projection rebuild check',
                 })
             await ledger.process({'event_id': str(uuid4()), 'event_type': 'FinancialValidation',
-                'sim_time': '2026-01-01T12:00:00Z', 'payload': {}}, seed_expense)
+                'sim_time': clock, 'payload': {}}, seed_expense)
             # Select a distant day, then return to day one without inventing
             # new financial effects. Both are durable ledger transactions.
             for day in (1000, 1):
                 await ledger.process({'event_id': str(uuid4()), 'event_type': 'SimClockTick',
-                    'sim_time': '2026-01-01T12:00:00Z', 'payload': {'day_of_sim': day}}, no_effects)
+                    'sim_time': clock, 'payload': {'day_of_sim': day}}, no_effects)
             async with db.get_driver().session() as session:
                 row = await (await session.run(
                     "MATCH (c:CostRecord) WHERE c.sim_day = 1 "

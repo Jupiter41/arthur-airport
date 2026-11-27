@@ -1,5 +1,6 @@
 """Neo4j async driver and Baggage persistence for baggage-service."""
 
+from _common.sim_time import parse_sim_time
 import logging
 from datetime import datetime
 
@@ -719,7 +720,7 @@ async def get_dropped_off_baggage_for_departures(horizon: datetime) -> list[dict
     already departed are kept so their bags fast-track to the hold.
     """
     from _common.flight_view import VIEW
-    limit = horizon.replace(tzinfo=None).isoformat()
+    limit = parse_sim_time(horizon).isoformat()
     fids = [f["id"] for f in VIEW.select(
         statuses=INDUCTION_FLIGHT_STATUSES, direction="departure",
         predicate=lambda f: not f.get("estimated_time") or f["estimated_time"] <= limit)]

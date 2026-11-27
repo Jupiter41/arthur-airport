@@ -1,0 +1,82 @@
+Unable to find image 'node:22-alpine' locally
+22-alpine: Pulling from library/node
+87aaee1f6667: Pulling fs layer
+177fffbd7f51: Pulling fs layer
+e868d1035e50: Pulling fs layer
+177fffbd7f51: Download complete
+e868d1035e50: Download complete
+87aaee1f6667: Download complete
+87aaee1f6667: Pull complete
+e868d1035e50: Pull complete
+177fffbd7f51: Pull complete
+Digest: sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+Status: Downloaded newer image for node:22-alpine
+
+added 418 packages in 13s
+
+75 packages are looking for funding
+  run `npm fund` for details
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+> art-dashboard@0.1.0 test
+> vitest run
+
+7:22:45 AM [vite] warning: `esbuild` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `oxc` instead.
+7:22:45 AM [vite] warning: `optimizeDeps.esbuildOptions` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `optimizeDeps.rolldownOptions` instead.
+Both esbuild and oxc options were set. oxc options will be used and esbuild options will be ignored. The following esbuild options were set: `{ jsx: 'automatic', jsxImportSource: undefined }`
+
+[1m[46m RUN [49m[22m [36mv4.1.1 [39m[90m/src/dashboards/art-dashboard[39m
+
+ [32m✓[39m src/test/stores/incidentStore.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m src/test/stores/baggageStore.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/test/stores/weatherStore.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/test/stores/flightStore.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/test/airport3dTimeline.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/test/airport3d.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 414[2mms[22m[39m
+ [32m✓[39m src/test/whatIfPage.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 504[2mms[22m[39m
+     [33m[2m✓[22m[39m renders real graph/replay responses and submits the report schema [33m 500[2mms[22m[39m
+ [32m✓[39m src/test/effectiveSettings.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 840[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps owner observations visible until an explicit owner command is confirmed and reobserved [33m 708[2mms[22m[39m
+ [32m✓[39m src/test/liveProjections.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/test/stores/simStore.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/test/incidentEvents.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 49[2mms[22m[39m
+ [32m✓[39m src/test/wsDelivery.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 57[2mms[22m[39m
+ [32m✓[39m src/test/decisionTimeline.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 987[2mms[22m[39m
+     [33m[2m✓[22m[39m separates prediction, observation, attribution and honest validation limits [33m 507[2mms[22m[39m
+ [32m✓[39m src/test/stores/connectionStore.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/test/airport3dPage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1624[2mms[22m[39m
+     [33m[2m✓[22m[39m opens a passenger deep link and scopes observed lane metrics by terminal [33m 819[2mms[22m[39m
+     [33m[2m✓[22m[39m reads actual bag records and scan history rather than assigning representative meshes fake identities [33m 682[2mms[22m[39m
+ [32m✓[39m src/test/operationalView.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1222[2mms[22m[39m
+   [33m[2m✓[22m[39m defaults airport to Board and preserves scope/selection in 3D [33m 753[2mms[22m[39m
+   [33m[2m✓[22m[39m defaults passengers to Board and preserves scope/selection in 3D [33m 312[2mms[22m[39m
+ [32m✓[39m src/test/airport3dAtc.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 1293[2mms[22m[39m
+     [33m[2m✓[22m[39m renders owner sequence, capacity and selection without clearance controls [33m 1011[2mms[22m[39m
+ [32m✓[39m src/test/formAccessibility.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 796[2mms[22m[39m
+   [33m[2m✓[22m[39m associates visible setting labels with unique controls and exposes units [33m 503[2mms[22m[39m
+ [32m✓[39m src/test/workspaceUX.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1019[2mms[22m[39m
+   [33m[2m✓[22m[39m separates operational navigation from planning and system tools [33m 949[2mms[22m[39m
+ [32m✓[39m src/test/flightBoardUX.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 527[2mms[22m[39m
+   [33m[2m✓[22m[39m retains chronological order when another flight updates and exposes keyboard sorting [33m 523[2mms[22m[39m
+ [32m✓[39m src/test/incidentTime.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/test/eventHandlers.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/test/observationTime.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 51[2mms[22m[39m
+ [32m✓[39m src/test/simClock.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+ [32m✓[39m src/test/planningForm.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 348[2mms[22m[39m
+   [33m[2m✓[22m[39m accepts owner cost estimates that are not multiples of 1000 euros [33m 338[2mms[22m[39m
+ [32m✓[39m src/test/airport3dFallback.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 279[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m26 passed[39m[22m[90m (26)[39m
+[2m      Tests [22m [1m[32m117 passed[39m[22m[90m (117)[39m
+[2m   Start at [22m 07:22:45
+[2m   Duration [22m 11.92s[2m (transform 43.52s, setup 7.82s, import 53.01s, tests 10.20s, environment 69.45s)[22m
+
+
+> art-dashboard@0.1.0 build
+> tsc -b && vite build
+
+error TS5033: Could not write file '/src/dashboards/art-dashboard/tsconfig.tsbuildinfo': EROFS: read-only file system, open '/src/dashboards/art-dashboard/tsconfig.tsbuildinfo'.

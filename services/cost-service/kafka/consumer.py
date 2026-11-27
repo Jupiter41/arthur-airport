@@ -2,7 +2,7 @@
 
 import os
 from copy import deepcopy
-from datetime import datetime
+from _common.sim_time import parse_sim_time
 
 import structlog
 from confluent_kafka import Consumer
@@ -76,8 +76,8 @@ async def _dispatch(envelope: dict, rates: dict, factors: dict) -> None:
     batch = ledger.current_batch.get()
     sim_day = payload.get("day_of_sim", batch.state["sim_day"] if batch else 1)
     if "day_of_sim" not in payload and batch and batch.state.get("clock_date"):
-        date = datetime.fromisoformat(sim_time).date()
-        reference = datetime.fromisoformat(batch.state["clock_date"]).date()
+        date = parse_sim_time(sim_time).date()
+        reference = parse_sim_time(batch.state["clock_date"]).date()
         sim_day += (date - reference).days
     if batch is not None:
         batch.billing_day = sim_day
@@ -106,20 +106,48 @@ async def _dispatch(envelope: dict, rates: dict, factors: dict) -> None:
             pass
 
 
+async def drain_pending() -> None:
+    import json
+    from _common.consumer_failures import BrokerInput, policies
+    from db.neo4j import get_driver
+
+    policy = policies.get("cost-service")
+    while True:
+        progressed = False
+        for envelope, source in await ledger.pending_inputs():
+            try:
+                processed = await process_envelope(envelope)
+                progressed = processed or progressed
+            except ValueError as error:
+                if source is None or policy is None:
+                    raise
+                await policy.quarantine(BrokerInput(**json.loads(source)), error, 1, "dispatch")
+                async with get_driver().session() as session:
+                    await (await session.run("MATCH (p:CostPendingInput {id:$id}) DELETE p",
+                                             id=envelope["event_id"])).consume()
+                progressed = True
+        if not progressed:
+            return
+
+
 async def run_consumer() -> None:
     global _consumer, _running
 
+    from db.neo4j import get_driver
+    policy = FailurePolicy("cost-service", "cost-service", get_driver)
+    await policy.initialize()
+    await drain_pending()
     _consumer = make_consumer()
     _consumer.subscribe(TOPICS)
     _running = True
     logger.info("kafka consumer started", topics=TOPICS, group="cost-service")
 
-    from db.neo4j import get_driver
     try:
         await kafka_runtime.run_consumer_loop(
             _consumer, process_envelope, lambda: _running, _consumer_health,
-            failure_policy=FailurePolicy("cost-service", "cost-service", get_driver),
+            failure_policy=policy,
             manual_commit=True, coalesce_ticks=False, batch_size=500, timeout=0.1,
+            after_batch=drain_pending,
         )
     finally:
         _running = False

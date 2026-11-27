@@ -5,7 +5,7 @@ from datetime import datetime
 
 from confluent_kafka import Producer
 
-from _common import kafka_runtime
+from _common import kafka_runtime, outbox
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +21,14 @@ def init_kafka_producer() -> None:
     _producer = kafka_runtime.init_producer(PRODUCER_NAME)
 
 
+def publish_confirmed(document: dict) -> None:
+    outbox.publish_routed_batch(_producer, [document])
+
+
+def publish_batch_confirmed(documents: list[dict]) -> None:
+    outbox.publish_routed_batch(_producer, documents)
+
+
 def close_kafka_producer() -> None:
     kafka_runtime.close_producer(_producer)
 
@@ -32,10 +40,7 @@ def _produce_event(
     payload: dict,
     key: str | None = None,
 ) -> None:
-    kafka_runtime.produce_event(
-        _producer, event_type, sim_time, payload,
-        producer_name=PRODUCER_NAME, topic=topic, key=key,
-    )
+    outbox.capture_event(topic, key, event_type, sim_time, payload, PRODUCER_NAME)
 
 
 # ── Event emitters ───────────────────────────────────────────

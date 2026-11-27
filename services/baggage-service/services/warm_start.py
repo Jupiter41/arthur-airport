@@ -17,6 +17,7 @@ Pure: no I/O.
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -41,9 +42,9 @@ def _naive(value) -> datetime | None:
     if value in (None, ""):
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
+        return parse_sim_time(value)
     try:
-        return datetime.fromisoformat(str(value)).replace(tzinfo=None)
+        return parse_sim_time(value)
     except (TypeError, ValueError):
         return None
 
@@ -67,7 +68,7 @@ def place_bags(rows: Iterable[dict], sim_time: datetime,
     ``rows`` carry ``id``, ``flight_id``, ``passenger_id``, ``scheduled_time``
     (or ``estimated_time``), ``show_up_at`` and ``terminal`` (A/B/C).
     """
-    now = sim_time.replace(tzinfo=None)
+    now = parse_sim_time(sim_time)
     placements: list[BagPlacement] = []
     for index, bag in enumerate(rows):
         pid = bag.get("passenger_id")

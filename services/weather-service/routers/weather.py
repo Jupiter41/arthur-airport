@@ -3,6 +3,7 @@
 import logging
 import os
 from datetime import datetime
+from _common.sim_time import parse_sim_time
 
 from fastapi import APIRouter, Query, HTTPException
 from fastapi.responses import PlainTextResponse
@@ -116,8 +117,8 @@ async def weather_history(hours: int = Query(default=12, ge=1, le=48)):
 
         # Strip timezone info to avoid offset-naive vs offset-aware mismatch
         # (Neo4j toString(datetime) and in-memory sim_time may differ)
-        from_dt = datetime.fromisoformat(from_time).replace(tzinfo=None)
-        to_dt = datetime.fromisoformat(to_time).replace(tzinfo=None)
+        from_dt = parse_sim_time(from_time)
+        to_dt = parse_sim_time(to_time)
         duration_minutes = int((to_dt - from_dt).total_seconds() / 60)
 
         states.append({

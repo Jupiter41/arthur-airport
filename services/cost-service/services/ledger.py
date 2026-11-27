@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Awaitable, Callable
 from uuid import uuid4
 
 from neo4j import AsyncManagedTransaction
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from _common.sim_time import parse_sim_time
 
 from _common.financial_rates import load_default_rates, rates_version
 from _common.accounting import ACCOUNTING_POLICY, add_amount, empty_totals
@@ -21,6 +22,11 @@ class FinancialEnvelope(BaseModel):
     event_type: str
     sim_time: datetime
     payload: dict
+
+    @field_validator("sim_time")
+    @classmethod
+    def normalize_sim_time(cls, value: datetime) -> datetime:
+        return parse_sim_time(value)
 
 
 @dataclass
@@ -266,11 +272,53 @@ async def initialize() -> None:
 async def process(envelope: dict, dispatch: Callable[[dict], Awaitable[None]]) -> bool:
     from db.neo4j import get_driver
 
+    envelope = dict(envelope, sim_time=parse_sim_time(envelope["sim_time"]).isoformat())
+
     async def apply(tx: AsyncManagedTransaction) -> tuple[bool, dict]:
         state, revision = await _locked_state(tx)
         seen = await (await tx.run("MATCH (i:CostInbox {id: $id}) RETURN i.id AS id", id=envelope["event_id"])).single()
         if seen:
             return False, state
+        at = parse_sim_time(envelope["sim_time"])
+        clock = parse_sim_time(state["clock_date"]) if state.get("clock_date") else None
+        if envelope["event_type"] == "SimClockTick":
+            if clock and at < clock:
+                return False, state
+            day = int(envelope["payload"].get("day_of_sim", state["sim_day"]))
+            if not state.get("epoch_origin"):
+                origin = (at - timedelta(days=day - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+                state["epoch_origin"] = origin.isoformat()
+        else:
+            origin = state.get("epoch_origin")
+            if origin is None and clock:
+                origin = (clock - timedelta(days=state["sim_day"] - 1)).replace(
+                    hour=0, minute=0, second=0, microsecond=0).isoformat()
+                state["epoch_origin"] = origin
+            if origin and at < parse_sim_time(origin):
+                raise ValueError("Financial input precedes the simulation epoch")
+            if clock and at > clock + timedelta(days=1):
+                raise ValueError("Financial input exceeds the one-day simulation clock boundary")
+            if clock is None or at > clock:
+                from _common.consumer_failures import current_input
+                source = current_input.get()
+                previous = await (await tx.run(
+                    "MATCH (p:CostPendingInput {id:$id}) RETURN p.id AS id",
+                    id=envelope["event_id"],
+                )).single()
+                if previous:
+                    return False, state
+                deferred_fact = event("FinancialInputDeferred", envelope["sim_time"],
+                                      {"source_event_id": envelope["event_id"]})
+                await (await tx.run(
+                    "MERGE (p:CostPendingInput {id:$id}) "
+                    "ON CREATE SET p.document=$document, p.sim_time=$sim_time, p.source=$source "
+                    "CREATE (e:CostOutbox {id:$fact_id, document:$fact, revision:$revision, position:0})",
+                    id=envelope["event_id"], document=json.dumps(envelope),
+                    sim_time=envelope["sim_time"],
+                    source=json.dumps(vars(source)) if source else None,
+                    fact_id=deferred_fact["event_id"], fact=json.dumps(deferred_fact), revision=revision,
+                )).consume()
+                return False, state
         batch = LedgerBatch(state=state, tx=tx)
         token = current_batch.set(batch)
         try:
@@ -279,6 +327,8 @@ async def process(envelope: dict, dispatch: Callable[[dict], Awaitable[None]]) -
                 state["clock_date"] = envelope["sim_time"]
             await dispatch(envelope)
             await _write_effects(tx, batch, envelope, revision)
+            await (await tx.run("MATCH (p:CostPendingInput {id:$id}) DELETE p",
+                               id=envelope["event_id"])).consume()
         finally:
             current_batch.reset(token)
         return True, state
@@ -289,3 +339,23 @@ async def process(envelope: dict, dispatch: Callable[[dict], Awaitable[None]]) -
     # after a commit whose acknowledgement was lost by the previous attempt.
     publish_state(state)
     return processed
+
+
+async def pending_inputs() -> list[tuple[dict, str | None]]:
+    """Read a bounded batch for clock-relative revalidation and recovery."""
+    from db.neo4j import get_driver
+
+    async with get_driver().session() as session:
+        result = await session.run(
+            "MATCH (s:CostRuntime {id:'latest'}) "
+            "WITH s WHERE s.document IS NOT NULL RETURN s.document AS document"
+        )
+        row = await result.single()
+        state = json.loads(row["document"]) if row else {}
+        if not state.get("clock_date"):
+            return []
+        result = await session.run(
+            "MATCH (p:CostPendingInput) "
+            "RETURN p.document AS document, p.source AS source ORDER BY p.sim_time, p.id LIMIT 500",
+        )
+        return [(json.loads(row["document"]), row["source"]) async for row in result]

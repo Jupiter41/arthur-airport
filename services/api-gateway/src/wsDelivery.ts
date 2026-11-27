@@ -69,11 +69,15 @@ export class Coalescer {
     }
   }
 
-  flush(): void {
+  clear(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const batch = [...this.pending.values()];
     this.pending.clear();
+  }
+
+  flush(): void {
+    const batch = [...this.pending.values()];
+    this.clear();
     for (const item of batch) {
       this.send(item.topicKey, item.cls === "hint" ? toHint(item.event, item.count) : item.event);
     }

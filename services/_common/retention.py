@@ -24,6 +24,7 @@ marker age use wall time.
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 import asyncio
 import os
@@ -64,7 +65,7 @@ def cutoffs(sim_time: datetime | None) -> tuple[str | None, str | None]:
     """
     if sim_time is None:
         return None, None
-    now = sim_time.replace(tzinfo=None)
+    now = parse_sim_time(sim_time)
     archive_before = (now - timedelta(hours=ARCHIVE_AFTER_H)).isoformat() if ARCHIVE_AFTER_H > 0 else None
     purge_before = (now - timedelta(hours=PURGE_AFTER_H)).isoformat() if PURGE_AFTER_H > 0 else None
     return archive_before, purge_before

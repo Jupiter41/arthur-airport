@@ -3,6 +3,7 @@
 Pure logic: no I/O, no Kafka, no Neo4j. Deterministic given inputs.
 """
 
+from _common.sim_time import parse_sim_time
 import random
 from hashlib import sha1
 from datetime import datetime, timedelta
@@ -56,9 +57,9 @@ def _to_naive_dt(value: str | datetime | None) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
+        return parse_sim_time(value)
     try:
-        return datetime.fromisoformat(str(value)).replace(tzinfo=None)
+        return parse_sim_time(value)
     except (ValueError, TypeError):
         return None
 

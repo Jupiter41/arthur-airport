@@ -24,6 +24,7 @@ Usage (in a service's ``kafka/producer.py``):
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 import json
 import logging
@@ -257,7 +258,9 @@ def publish_confirmed_batch(
     producer: Producer | None,
     documents: list[dict],
     topic: Callable[[dict], str],
-    key: Callable[[dict], str],
+    key: Callable[[dict], str | None],
+    *,
+    envelope: Callable[[dict], dict] = lambda document: document,
 ) -> None:
     """Enqueue in outbox order and require broker acknowledgement for the batch.
 
@@ -271,9 +274,10 @@ def publish_confirmed_batch(
         raise RuntimeError("Event producer unavailable; outbox retained")
     delivered: list = []
     for document in documents:
+        partition_key = key(document)
         producer.produce(
-            topic=topic(document), key=key(document).encode("utf-8"),
-            value=json.dumps(document).encode("utf-8"),
+            topic=topic(document), key=partition_key.encode("utf-8") if partition_key is not None else None,
+            value=json.dumps(envelope(document)).encode("utf-8"),
             callback=lambda error, message: delivered.append(error),
         )
     deadline = time.monotonic() + 10
@@ -297,7 +301,7 @@ def produce_tick_processed(producer: "Producer | None", owner: str, sim_time: da
     try:
         produce_event(
             producer, "TickProcessed", sim_time,
-            {"owner": owner, "sim_time": sim_time.replace(tzinfo=None).isoformat()},
+            {"owner": owner, "sim_time": parse_sim_time(sim_time).isoformat()},
             producer_name=owner, topic=WATERMARK_TOPIC, key=owner,
         )
     except Exception:
@@ -341,7 +345,7 @@ def _beat_once() -> None:
         try:
             produce_event(
                 producer, "OwnerHeartbeat", sim_time,
-                {"owner": owner, "sim_time": sim_time.replace(tzinfo=None).isoformat()},
+                {"owner": owner, "sim_time": parse_sim_time(sim_time).isoformat()},
                 producer_name=owner, topic=WATERMARK_TOPIC, key=owner,
             )
         except Exception:
@@ -368,7 +372,7 @@ def stop_owner_heartbeats(producer: "Producer") -> None:
         try:
             produce_event(
                 producer, "OwnerStopped", sim_time,
-                {"owner": owner, "sim_time": sim_time.replace(tzinfo=None).isoformat()},
+                {"owner": owner, "sim_time": parse_sim_time(sim_time).isoformat()},
                 producer_name=owner, topic=WATERMARK_TOPIC, key=owner,
             )
         except Exception:

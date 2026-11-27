@@ -600,3 +600,22 @@ A consumer-owned `ConsumerFailureRuntime` sequence orders transport facts.
 Outbox reads are indexed by group/sequence; each owner drains only its own records.
 See [ordered recovery](CONSUMER_RECOVERY.md) for acknowledgement, retry and health
 rules. Retained history has no automatic deletion policy.
+
+### Weather and incident owner transactions (RC19)
+
+`WeatherRuntime` and `IncidentRuntime` each have one uniquely keyed `latest`
+record. Each writer locks that record and advances its revision in the same
+transaction as the domain graph. Weather records its last tick and runtime
+document. The incident document retains its clock, alert cache, protocols and
+pending cascades. `IncidentInbox` retains input identities for the broker
+retention window. Each owner has a uniquely keyed outbox ordered by revision
+and position. Its JSON document retains the event envelope, topic and key.
+
+### Deferred financial observations (RC17)
+
+CostPendingInput has a unique id and a simulation-time index. Its document
+retains the original financial envelope and source retains the Kafka coordinates
+and original raw input. FinancialInputDeferred audits staging in CostOutbox.
+A clock catch-up moves the effects into CostRecord/CarbonRecord with CostInbox
+and removes the pending row in the same ledger transaction. Rejected pending
+inputs use the existing ConsumerFailure recovery path.

@@ -1,0 +1,10 @@
+{
+  "unique_cases": 143,
+  "passed": 143,
+  "failed": 0,
+  "inputs": [
+    "tmp-run/rc1720-integration.xml",
+    "tmp-run/rc1720-integration-remainder.xml"
+  ],
+  "selection": "Latest result for each classname and test name, after the financial-rate fixture correction."
+}

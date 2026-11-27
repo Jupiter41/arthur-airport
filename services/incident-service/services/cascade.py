@@ -5,6 +5,7 @@ import logging
 from datetime import datetime, timedelta
 
 from _common.airport_config import load_airport_runtime_config
+from services.incident_runtime import state
 
 logger = logging.getLogger(__name__)
 
@@ -158,43 +159,32 @@ CASCADE_RULES: dict[str, list[dict]] = {
     ],
 }
 
-# Track which parent incidents have already cascaded (cycle prevention)
-_cascaded_incidents: set[str] = set()
-_MAX_CASCADE_TRACKING = 50000
-
-# Pending delayed cascades: list of (fire_at: datetime, rule, parent_dict)
-_pending_cascades: list[tuple[datetime, dict, dict]] = []
-
-
 def _check_and_mark_cascaded(incident_id: str) -> bool:
-    """Returns True if already cascaded (duplicate). Marks as cascaded if not."""
-    if incident_id in _cascaded_incidents:
+    """A parent can schedule children once within its owning transaction."""
+
+    seen = state().cascaded_this_input
+    if incident_id in seen:
         return True
-    if len(_cascaded_incidents) > _MAX_CASCADE_TRACKING:
-        # Evict oldest entries
-        to_remove = list(_cascaded_incidents)[:_MAX_CASCADE_TRACKING // 2]
-        for item in to_remove:
-            _cascaded_incidents.discard(item)
-    _cascaded_incidents.add(incident_id)
+    seen.add(incident_id)
     return False
 
 
 def get_pending_cascades() -> list[tuple[datetime, dict, dict]]:
     """Return the pending cascades list (for inspection/testing)."""
-    return _pending_cascades
+    return state().pending_cascades
 
 
 async def fire_pending_cascades(sim_time: datetime) -> None:
     """Fire any pending cascades whose delay has elapsed. Called on each tick."""
+    pending = get_pending_cascades()
     fired = []
     remaining = []
-    for fire_at, rule, parent in _pending_cascades:
+    for fire_at, rule, parent in pending:
         if sim_time >= fire_at:
             fired.append((rule, parent))
         else:
             remaining.append((fire_at, rule, parent))
-    _pending_cascades.clear()
-    _pending_cascades.extend(remaining)
+    pending[:] = remaining
 
     for rule, parent in fired:
         from services.lifecycle import create_incident
@@ -233,9 +223,7 @@ async def evaluate_cascades(parent: dict, sim_time: datetime) -> None:
         )
         return
 
-    # Cycle prevention: don't cascade the same incident twice
     if _check_and_mark_cascaded(parent["id"]):
-        logger.warning("Duplicate cascade attempt for %s — skipping", parent["id"][:8])
         return
 
     rules = CASCADE_RULES.get(parent["type"], [])
@@ -253,7 +241,7 @@ async def evaluate_cascades(parent: dict, sim_time: datetime) -> None:
 
         if delay > 0:
             fire_at = sim_time + timedelta(minutes=delay)
-            _pending_cascades.append((fire_at, rule, parent))
+            get_pending_cascades().append((fire_at, rule, parent))
             logger.info(
                 "Cascade queued: %s → %s in %dm (fires at %s)",
                 parent["type"], rule["child_type"], delay, fire_at.isoformat(),

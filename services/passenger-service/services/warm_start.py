@@ -10,6 +10,7 @@ Pure: no I/O. The consumer turns the placements into one tick contribution.
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -37,9 +38,9 @@ def _naive(value) -> datetime | None:
     if value is None or value == "":
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
+        return parse_sim_time(value)
     try:
-        return datetime.fromisoformat(str(value)).replace(tzinfo=None)
+        return parse_sim_time(value)
     except (TypeError, ValueError):
         return None
 
@@ -56,7 +57,7 @@ def place_departures(
     ``estimated_time``) and ``show_up_at``. Passengers not yet due are omitted
     (they stay ``booked`` for the normal check-in rule).
     """
-    now = sim_time.replace(tzinfo=None)
+    now = parse_sim_time(sim_time)
     placements: list[Placement] = []
     # Per flight: (gate_arrival, pid) of passengers at the gate or beyond, so
     # boarding slots follow gate-arrival order at the boarding rate.

@@ -169,7 +169,8 @@ def test_outcome_and_audit_fact_are_atomic_idempotent_and_survive_log_rebuild(co
     facts = [json.loads(row["document"]) for row in driver.db["outbox"].values()]
     measured, = [fact for fact in facts if fact.get("event_type") == "ActionOutcomeMeasured"]
     assert measured["payload"]["actual_outcome"] == outcome
-    assert datetime.fromisoformat(measured["sim_time"]) == measured_at
+    from _common.sim_time import parse_sim_time
+    assert parse_sim_time(measured["sim_time"]) == parse_sim_time(measured_at)
     execution.approval_queue.clear()
     entry, = asyncio.run(execution.confirmed_log())
     assert entry["actual_outcome"] == outcome

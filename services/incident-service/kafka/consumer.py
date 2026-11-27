@@ -12,12 +12,14 @@ import logging
 import os
 import random
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Awaitable
+from services.incident_runtime import initialize, mutate, state
 
 from confluent_kafka import Consumer
 
+from _common.sim_time import parse_sim_time
 from _common import kafka_runtime
 from _common.durable_consumer import FailurePolicy
+from _common.consumer_failures import current_input
 from _common.consumer_health import ConsumerHealthTracker
 from _common.airport_config import load_airport_runtime_config
 
@@ -69,66 +71,21 @@ TERMINAL_IDS = ["terminal-A", "terminal-B", "terminal-C"]
 SYSTEM_SUBTYPES = ["conveyor_jam", "power_outage", "it_failure"]
 
 
-# ── Class-based state holder ────────────────────────────────
-
-
-class IncidentConsumerState:
-    """Holds all mutable runtime state for the incident consumer.
-
-    Eliminates module-level globals that caused UnboundLocalError bugs
-    (sprints 1–3, 6) due to Python's `global` scoping rules.
-    """
-
-    MAX_PROCESSED = 20000
-    MAX_ALERTS = 200
-
-    def __init__(self) -> None:
-        self.sim_time: datetime | None = None
-        self.last_tick_sim_time: datetime | None = None
-        self.processed_events: set[str] = set()
-        self.last_prob_hour: int = -1
-        self.last_incident_times: dict[str, datetime] = {}
-        self.current_weather_category: str = "CAVOK"
-        self.max_cascade_depth: int = 0
-        self.ws_broadcast: Callable[[dict], Awaitable[None]] | None = None
-        self.active_alerts: list[dict] = []
-
-    def check_idempotency(self, event_id: str) -> bool:
-        """Returns True if the event has already been processed (duplicate)."""
-        if not event_id:
-            return False
-        if event_id in self.processed_events:
-            return True
-        self.processed_events.add(event_id)
-        if len(self.processed_events) > self.MAX_PROCESSED:
-            to_remove = list(self.processed_events)[:self.MAX_PROCESSED // 2]
-            for item in to_remove:
-                self.processed_events.discard(item)
-        return False
-
-    def add_alert(self, alert: dict) -> None:
-        self.active_alerts.insert(0, alert)
-        if len(self.active_alerts) > self.MAX_ALERTS:
-            self.active_alerts.pop()
-
-
-# Module-level singleton
-_state = IncidentConsumerState()
 _consumer: Consumer | None = None
 _consumer_running = False
 _consumer_health = ConsumerHealthTracker()
 
 
 def set_ws_broadcast(fn):
-    _state.ws_broadcast = fn
+    state().ws_broadcast = fn
 
 
 def get_sim_time() -> datetime | None:
-    return _state.sim_time
+    return state().sim_time
 
 
 def get_active_alerts() -> list[dict]:
-    return list(_state.active_alerts)
+    return list(state().active_alerts)
 
 
 def is_consumer_running() -> bool:
@@ -149,7 +106,8 @@ async def _on_incident_created(incident: dict, sim_time: datetime, parent_id: st
     emit_incident_alert(incident, sim_time)
 
     alert = build_alert(incident, sim_time)
-    _state.add_alert(alert)
+    runtime = state()
+    runtime.add_alert(alert)
 
     if parent_id:
         emit_incident_cascaded(parent_id, incident, sim_time)
@@ -168,13 +126,13 @@ async def _on_incident_created(incident: dict, sim_time: datetime, parent_id: st
 
     depth = incident.get("cascade_depth", 0)
     if depth > 0:
-        if depth > _state.max_cascade_depth:
-            _state.max_cascade_depth = depth
+        if depth > runtime.max_cascade_depth:
+            runtime.max_cascade_depth = depth
             m_cascade_depth.set(depth)
 
     # WebSocket broadcast
-    if _state.ws_broadcast:
-        await _state.ws_broadcast({
+    if runtime.ws_broadcast:
+        await runtime.ws_broadcast({
             "type": "IncidentCreated",
             "sim_time": sim_time.isoformat(),
             "payload": {
@@ -195,7 +153,8 @@ async def _on_incident_status_changed(
     emit_incident_alert(incident, sim_time)
 
     alert = build_alert(incident, sim_time)
-    _state.add_alert(alert)
+    runtime = state()
+    runtime.add_alert(alert)
 
     # Update Prometheus
     inc_type = incident.get("type", "unknown")
@@ -212,8 +171,8 @@ async def _on_incident_status_changed(
             except (ValueError, TypeError):
                 pass
 
-    if _state.ws_broadcast:
-        await _state.ws_broadcast({
+    if runtime.ws_broadcast:
+        await runtime.ws_broadcast({
             "type": "IncidentStatusChanged",
             "sim_time": sim_time.isoformat(),
             "payload": {
@@ -248,13 +207,17 @@ _TOPICS = [
 ]
 
 
-async def run_consumer() -> None:
-    from db.neo4j import get_driver
-    global _consumer, _consumer_running
+async def initialize_runtime() -> None:
+    await initialize()
     set_lifecycle_callbacks(
         on_created=_on_incident_created,
         on_status_changed=_on_incident_status_changed,
     )
+
+
+async def run_consumer() -> None:
+    from db.neo4j import get_driver
+    global _consumer, _consumer_running
     _consumer = _make_consumer()
     _consumer.subscribe(_TOPICS)
     _consumer_running = True
@@ -292,7 +255,7 @@ def _validate_envelope(envelope: dict) -> tuple[str | None, dict, datetime | Non
         return None, {}, None
 
     try:
-        sim_time = datetime.fromisoformat(str(sim_time_str)).replace(tzinfo=None)
+        sim_time = parse_sim_time(sim_time_str)
     except (ValueError, TypeError):
         m_envelope_invalid.labels(reason="invalid_sim_time").inc()
         logger.warning("Invalid envelope: unparseable sim_time=%r", sim_time_str)
@@ -311,19 +274,27 @@ async def _dispatch(envelope: dict) -> None:
     # Command envelopes (keyed on command_type, from incidents.commands) are
     # imperatives, not facts — they take a separate, receipt-producing path.
     if envelope.get("command_type") is not None:
-        await _handle_command(envelope)
-        return
-
-    event_id = envelope.get("event_id", "")
-
-    # Idempotency
-    if _state.check_idempotency(event_id):
+        source = current_input.get()
+        # Retrying the same transport record must preserve the staged receipt.
+        # A new request for a completed command can still re-emit its result.
+        delivery_id = "command:" + source.identity("inc-svc") if source else ""
+        await mutate(lambda: _handle_command(envelope), event_id=delivery_id)
         return
 
     event_type, payload, sim_time = _validate_envelope(envelope)
-    if event_type is None:
+    if event_type not in {
+        "SimClockTick", "InjectIncident", "WeatherStateChanged", "BaggageFlagged",
+        "SecurityCongestionDetected", "SecurityQueueUpdated", "AutonomousActionApplied",
+    }:
         return
 
+    # Durable idempotency uses the clock checkpoint or the input inbox.
+    tick = event_type == "SimClockTick"
+    await mutate(lambda: _apply_event(event_type, payload, sim_time),
+                 event_id="" if tick else envelope["event_id"], at=sim_time, tick=tick)
+
+
+async def _apply_event(event_type: str, payload: dict, sim_time: datetime) -> None:
     match event_type:
         case "SimClockTick":
             await _on_clock_tick(payload, sim_time)
@@ -345,9 +316,6 @@ async def _dispatch(envelope: dict) -> None:
 
 # ── Commands (incidents.commands) ────────────────────────────
 
-_command_receipts = CommandReceipts()
-
-
 async def _handle_command(envelope: dict) -> None:
     """Dedupe, execute and acknowledge a command with a durable receipt.
 
@@ -361,9 +329,9 @@ async def _handle_command(envelope: dict) -> None:
     from db.neo4j import get_driver
     from _common.command_store import load_receipt, save_receipt
 
-    await _command_receipts.handle(
+    await CommandReceipts().handle(
         envelope,
-        _state.sim_time,
+        state().sim_time,
         _execute_command,
         lambda kind, clock, payload, key: _produce_event(
             EVENTS_TOPIC, kind, clock, payload, key=key
@@ -397,7 +365,7 @@ async def _execute_command(envelope: dict) -> str | None:
         logger.warning("Rejected command %s: %s", command_type, error)
         return error
 
-    sim_time = _state.sim_time
+    sim_time = state().sim_time
     if sim_time is None:
         m_commands.labels(command_type=command_type, outcome="rejected").inc()
         return "Simulation clock not available"
@@ -445,14 +413,15 @@ async def _execute_command(envelope: dict) -> str | None:
 
 
 async def _on_clock_tick(payload: dict, sim_time: datetime) -> None:
-    _state.sim_time = sim_time
+    runtime = state()
+    runtime.sim_time = sim_time
 
     # Compute delta for multi-minute ticks / tick skipping
-    if _state.last_tick_sim_time is not None:
-        delta_minutes = max(1, round((sim_time - _state.last_tick_sim_time).total_seconds() / 60))
+    if runtime.last_tick_sim_time is not None:
+        delta_minutes = max(1, round((sim_time - runtime.last_tick_sim_time).total_seconds() / 60))
     else:
         delta_minutes = payload.get("step_minutes", 1)
-    _state.last_tick_sim_time = sim_time
+    runtime.last_tick_sim_time = sim_time
 
     # 1. TTR countdown
     await tick_ttr(sim_time, delta_minutes)
@@ -463,21 +432,21 @@ async def _on_clock_tick(payload: dict, sim_time: datetime) -> None:
     # 2. Probabilistic event evaluation — detect ALL intermediate hour
     #    boundaries within a multi-minute step (handles step_minutes > 60).
     step = payload.get("step_minutes", 1)
-    if step > 1 and _state.last_prob_hour is not None:
+    if step > 1 and runtime.last_prob_hour is not None:
         # Walk intermediate hours that may have been crossed
         for offset in range(step):
             candidate = sim_time - timedelta(minutes=step - 1 - offset)
-            if candidate.minute == 0 and candidate.hour != _state.last_prob_hour:
-                _state.last_prob_hour = candidate.hour
+            if candidate.minute == 0 and candidate.hour != runtime.last_prob_hour:
+                runtime.last_prob_hour = candidate.hour
                 await _evaluate_probabilistic_events(candidate)
     else:
         hour = sim_time.hour
-        if hour != _state.last_prob_hour:
-            _state.last_prob_hour = hour
+        if hour != runtime.last_prob_hour:
+            runtime.last_prob_hour = hour
             await _evaluate_probabilistic_events(sim_time)
 
     # 3. Update alert ages
-    for alert in _state.active_alerts:
+    for alert in runtime.active_alerts:
         try:
             alert_time = datetime.fromisoformat(alert["at"])
             delta = sim_time - alert_time
@@ -509,7 +478,7 @@ async def _on_weather_changed(payload: dict, sim_time: datetime) -> None:
     """Auto-create severe_weather incident on IMC/LIFR."""
     new_category = payload.get("new_category", "CAVOK")
     previous_category = payload.get("previous_category", "CAVOK")
-    _state.current_weather_category = new_category
+    state().current_weather_category = new_category
 
     if new_category in ("IMC", "LIFR"):
         # Check if there's already an active severe_weather incident
@@ -650,8 +619,8 @@ async def _on_recommendation_applied(payload: dict, sim_time: datetime) -> None:
             action_type, len(reduced),
         )
         # Broadcast TTR reduction to WebSocket clients
-        if _state.ws_broadcast:
-            await _state.ws_broadcast({
+        if state().ws_broadcast:
+            await state().ws_broadcast({
                 "type": "RecommendationImpact",
                 "sim_time": sim_time.isoformat(),
                 "payload": {
@@ -674,12 +643,12 @@ def _effective_probability(event_type: str, sim_time: datetime) -> float:
         prob *= 1.8
 
     # Weather multiplier for runway incursions
-    if _state.current_weather_category in ("IMC", "LIFR"):
+    if state().current_weather_category in ("IMC", "LIFR"):
         if event_type == "runway_incursion":
             prob *= 2.0
 
     # Suppression window — reduce probability if same type fired recently
-    last_time = _state.last_incident_times.get(event_type)
+    last_time = state().last_incident_times.get(event_type)
     if last_time:
         hours_since = (sim_time - last_time).total_seconds() / 3600
         if hours_since < SUPPRESSION_WINDOW_HRS:
@@ -718,7 +687,7 @@ async def _evaluate_probabilistic_events(sim_time: datetime) -> None:
                 subtype=subtype,
             )
 
-            _state.last_incident_times[event_type] = sim_time
+            state().last_incident_times[event_type] = sim_time
             logger.info(
                 "Probabilistic incident fired: %s severity=%s at %s",
                 event_type, severity, location,

@@ -3,6 +3,13 @@
 Review date: 2026-11-16 · Reviewed commit: `1e7b16d` (main, clean)
 Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously for about 23 simulated days at 60× (sim day 23–24, 2024-07-07 → 07-08).
 
+> **RC17 and RC20 closed — 2026-11-27.** Financial clock/epoch acceptance and
+> UTC normalization pass the final validation gates. [2026-11-27 evidence](docs/validation/rc17-rc20-2026-11-27/README.md).
+
+> **RC18 and RC19 closed — 2026-11-27.** Live relay restart fencing and atomic
+> weather/incident publication pass isolated crash/replay validation.
+> [2026-11-27 evidence](docs/validation/rc18-rc19-2026-11-27/README.md). RC17 and RC20 are closed with 2026-11-27 validation.
+
 > **RC16 closed — 2026-11-23.** Covered Python consumers now use bounded retries,
 > durable lossless quarantine, explicit ordered acknowledgements and audited recovery.
 > Valid domain/financial facts require repair and retry. Internal recovery APIs,
@@ -10,7 +17,7 @@ Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously
 > partition ordering, financial deduplication and concurrent startup checks pass.
 > 1,514 unit, 143 integration and 69 independent transaction tests pass with zero skips;
 > all eleven immutable images are verified after restart.
-> [Closure evidence](docs/validation/rc16-2026-11-23/README.md). RC17–RC20 remain open.
+> [Closure evidence](docs/validation/rc16-2026-11-23/README.md). RC17 and RC20 are closed with 2026-11-27 validation.
 
 > **RC15 closed — 2026-11-23.** Mandatory gates now execute built owner images,
 > require every integration check, and identify snapshot cohorts by committed fact IDs.
@@ -18,7 +25,7 @@ Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously
 > are filtered and missing observations recover in bounded atomic batches.
 > 1,499 unit, 142 integration and 61 independent transaction tests pass with zero skips;
 > gateway/dashboard tests and builds, legacy migration and all eleven image identities pass.
-> [Closure evidence](docs/validation/rc15-2026-11-23/README.md). RC17-RC20 remain open.
+> [Closure evidence](docs/validation/rc15-2026-11-23/README.md). RC17 and RC20 are closed with 2026-11-27 validation.
 
 > **RC14 closed — 2026-11-20.** The original `art-ldt-g6` airport now runs
 > eleven immutable, verified images from clean revision `04038a4`, with baked
@@ -26,7 +33,7 @@ Reviewed stack: `art-ldt-g6-*` compose project. It had been running continuously
 > legacy bags, 326,005 IDs were proved from existing links and 333,867 retained
 > as unprovable history. No identities were invented. Arrival, transfer, pickup,
 > six-hour outage recovery and day-boundary/restart checks pass on that deployment.
-> [Closure evidence](docs/validation/rc14-2026-11-20/README.md). RC17-RC20 remain open.
+> [Closure evidence](docs/validation/rc14-2026-11-20/README.md). RC17 and RC20 are closed with 2026-11-27 validation.
 
 > **RC13 closed — 2026-11-20.** Initial settings derive from airport configuration;
 > saved requests and application modes are distinct from effective owner observations.
@@ -103,10 +110,10 @@ closure criteria are met. See the [revalidation report](docs/validation/data-rev
 | RC14 | Mixed owner/shared revisions invalidated deployment verification | Historical images differed from checkout and old graph had anonymous bags | 🔴 High | ✅ Closed | Original airport volumes upgraded to eleven immutable images with verified revision/source/artifact/shared/config identity. Proven IDs restored from existing links; unprovable bags/scans retained outside live indexes. Real arrival/transfer/pickup, six-hour outage, next-day and restart checks pass; original operating profile restored. [2026-11-20 evidence](docs/validation/rc14-2026-11-20/README.md). |
 | RC15 | Validation coverage and fixtures lagged owner/event contracts | Local subsets missed startup/restart defects and CI skipped required coverage | 🟠 Medium | ✅ Closed | Built-image gates, real startup/airborne repository and ACK/crash/BULK pickup coverage; exact snapshot cohorts; bounded durable bootstrap recovery. 1,499 unit / 142 integration / 61 transactions, zero skips, 11 verified images. [2026-11-23 evidence](docs/validation/rc15-2026-11-23/README.md). |
 | RC16 | Consumer failures retry indefinitely without quarantine or recovery policy | Historical valid inbound event stalled passenger-service by 124 sim-minutes | 🔴 High | ✅ Closed | Bounded retries, durable raw-input quarantine, partition barriers, audited retry/rejection, durable alerts and degraded health. Real crash/ACK gaps, malformed and valid-but-rejected facts, stable financial replay, ordered HTTP recovery and concurrent startup pass. [2026-11-23 evidence](docs/validation/rc16-2026-11-23/README.md). |
-| RC17 | Financial events are not checked against the simulation clock                                                                                                        | A 2030 event is accepted into CostInbox while the simulation is in 2024                                                                                            | 🟠 Medium  | ❌ Open     | Promoted L3; isolated reproduction in the report; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| RC18 | Gateway relay treats committed-offset backlog as live observations                                                                                                   | Restart can replay historical facts to browsers despite RC9 coalescing                                                                                             | 🟠 Medium  | ❌ Open     | Promoted L6; source-confirmed, live gateway was not disrupted; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| RC19 | Weather and incident writes are not atomic with their published facts                                                                                                | Crash between DB commit and publication loses a fact; TTR update/resolve also split                                                                                | 🔴 High    | ❌ Open     | Promoted L7; source-confirmed failure window remains; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| RC20 | Timestamp parsing discards offsets instead of converting to UTC                                                                                                      | 12:00+02:00 becomes naive 12:00, two hours later than the actual UTC instant                                                                                       | 🟠 Medium  | ❌ Open     | Promoted L8; deterministic FlightView reproduction; [report](docs/validation/data-review-2026-11-17/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| RC17 | Financial inputs lacked a simulation-clock acceptance boundary | Far-future facts could enter CostInbox and financial calculations | 🟠 Medium | ✅ Closed | Consumed-clock/epoch validation, durable waiting for facts at most one simulated day ahead, quarantine outside policy, UTC late billing and restart/reset/restore recovery. [2026-11-27 evidence](docs/validation/rc17-rc20-2026-11-27/README.md) |
+| RC18 | Gateway relay treated committed-offset backlog as live observations | Restart could replay historical facts to browsers | 🟠 Medium | ✅ Closed | Unique live subscription per attempt, cleared relay caches and REST reconciliation on resubscription. Isolated backlog/restart and current-delivery checks pass. [2026-11-27 evidence](docs/validation/rc18-rc19-2026-11-27/README.md) |
+| RC19 | Weather and incident writes lacked atomic publication | Crash could lose facts after committed domain writes | 🔴 High | ✅ Closed | Domain writes, checkpoints/inbox, receipts, TTR and cascades commit with acknowledged owner outboxes. Real rollback, process-exit and broker replay checks pass. [2026-11-27 evidence](docs/validation/rc18-rc19-2026-11-27/README.md) |
+| RC20 | Timestamp parsing discarded offsets | Offset-equivalent observations could be ordered at different simulation times | 🟠 Medium | ✅ Closed | Shared UTC normalization in envelopes, FlightView, owner/recovery parsers, clock lag and financial calculations. Naive values mean UTC. Offset, replay, legacy checkpoint and UI-label regressions pass. [2026-11-27 evidence](docs/validation/rc17-rc20-2026-11-27/README.md) |
 
 ### Validation on fresh stacks (2026-11-17)
 
@@ -1128,7 +1135,7 @@ The eight new transaction cases prove quarantine crash/ACK gaps, partition
 barriers, valid owner/financial retry without duplicate charges, alert ACK gaps,
 transient recovery and six concurrent schema initializers. The actual HTTP
 recovery test proves command prefix/order, degraded health and audited release.
-The original airport remains on its existing images. RC17–RC20 remain open.
+The original airport remains on its existing images. RC17 and RC20 are closed with 2026-11-27 validation.
 
 ---
 
@@ -1136,8 +1143,8 @@ The original airport remains on its existing images. RC17–RC20 remain open.
 
 ### RC17 — Financial inputs have no simulation-clock sanity boundary 🟠
 
-> **Status: ❌ Open — added by closure revalidation (2026-11-17).**
-> [Full report](docs/validation/data-review-2026-11-17/README.md). No application fix was made during revalidation.
+> **Status: ✅ Closed — 2026-11-27.**
+> [2026-11-27 evidence](docs/validation/rc17-rc20-2026-11-27/README.md). Original finding retained below as historical evidence.
 
 **Evidence.** Promoted from L3; report L3. Financial processing accepted a FlightStatusChanged for an existing synthetic flight stamped 2030-01-01 while the simulation was in 2024, and recorded it in CostInbox.
 
@@ -1153,8 +1160,8 @@ The original airport remains on its existing images. RC17–RC20 remain open.
 
 ### RC18 — Gateway replay has no distinction from live delivery 🟠
 
-> **Status: ❌ Open — added by closure revalidation (2026-11-17).**
-> [Full report](docs/validation/data-review-2026-11-17/README.md). No application fix was made during revalidation.
+> **Status: ✅ Closed — 2026-11-27.**
+> [2026-11-27 evidence](docs/validation/rc18-rc19-2026-11-27/README.md). Original finding retained below as historical evidence.
 
 **Evidence.** Promoted from L6; report L6. The gateway retains the fixed api-gateway consumer group and committed offsets, then relays eligible facts without an age/replay fence. RC9 coalescing reduces volume but cannot establish freshness.
 
@@ -1168,8 +1175,8 @@ The original airport remains on its existing images. RC17–RC20 remain open.
 
 ### RC19 — Weather and incident mutations are not atomic with their facts 🔴
 
-> **Status: ❌ Open — added by closure revalidation (2026-11-17).**
-> [Full report](docs/validation/data-review-2026-11-17/README.md). No application fix was made during revalidation.
+> **Status: ✅ Closed — 2026-11-27.**
+> [2026-11-27 evidence](docs/validation/rc18-rc19-2026-11-27/README.md). Original finding retained below as historical evidence.
 
 **Evidence.** Promoted from L7; report L7. Weather persists the state before direct publication. Incident lifecycle mutates the graph before invoking its publication callback. TTR decrement and resolution are separate writes. The paths remain source-confirmed; no crash was injected into the existing airport.
 
@@ -1183,8 +1190,8 @@ The original airport remains on its existing images. RC17–RC20 remain open.
 
 ### RC20 — Timestamp parsing drops offsets instead of normalizing UTC 🟠
 
-> **Status: ❌ Open — added by closure revalidation (2026-11-17).**
-> [Full report](docs/validation/data-review-2026-11-17/README.md). No application fix was made during revalidation.
+> **Status: ✅ Closed — 2026-11-27.**
+> [2026-11-27 evidence](docs/validation/rc17-rc20-2026-11-27/README.md). Original finding retained below as historical evidence.
 
 **Evidence.** Promoted from L8; report L8. FlightView.\_iso maps 2024-06-15T12:00:00+02:00 to naive 12:00 instead of 10:00 UTC. Aware datetime inputs are also made naive without UTC conversion. Ordinary UTC/Z traffic hides the defect.
 
@@ -1205,12 +1212,12 @@ original evidence for history; they are not separate duplicate tickets.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | L1 ✅ (round 3: tick transitions batch-only, no sampling) | `PassengerStatusChanged` is **randomly** sampled at 2% during _every_ tick, REALTIME included (`set_tick_batch_mode(True)` each tick). Reconciliation events are never sampled                                    | [passenger-service/kafka/producer.py:22,50](services/passenger-service/kafka/producer.py:50)                                                                                       | The per-passenger stream is non-deterministic across replays and dominated by reconciliation artefacts (766 of 1,336 sampled events). Any consumer counting it is biased |
 | L2 → [RC16](#rc16) (closed; historical evidence)                                 | Poison messages block a consumer forever: `run_consumer_loop(manual_commit=True)` retries a failing dispatch every 100 ms without limit. Cost-service does the same every 1 s                                     | [\_common/kafka_runtime.py:219](services/_common/kafka_runtime.py:219), [cost-service/kafka/consumer.py:136](services/cost-service/kafka/consumer.py:136)                          | One bad payload freezes a whole domain. There's no DLQ or skip-after-N                                                                                                   |
-| L3 → [RC17](#rc17) (open)                                 | No sim-time sanity check on inputs: cost-service accepted and inboxed two events with `sim_time = 2026-01-01T12:00:00Z` (18 months ahead of the clock)                                                            | `CostInbox` ids `266c7026…`, `83591c45…`                                                                                                                                           | Test or foreign traffic on the live bus is accepted silently                                                                                                             |
+| L3 → [RC17](#rc17) (closed; historical evidence)                                 | No sim-time sanity check on inputs: cost-service accepted and inboxed two events with `sim_time = 2026-01-01T12:00:00Z` (18 months ahead of the clock)                                                            | `CostInbox` ids `266c7026…`, `83591c45…`                                                                                                                                           | Test or foreign traffic on the live bus is accepted silently                                                                                                             |
 | L4 ✅ (bounded projection/cache; revalidated 2026-11-17) | analysis-service rebuild loads every bag not `delivered/collected` (≈1.22 M `in_hold`) into `baggage_targets`. The dict grows per event and is deep-copied for every what-if                                      | [analysis-service/db/neo4j.py:172](services/analysis-service/db/neo4j.py:172), [whatif.py:129](services/analysis-service/services/whatif.py:129)                                   | Memory and what-if latency grow with history (RC1)                                                                                                                       |
 | L5 ✅ (round 3: inbox markers pruned after 168 h)         | Inbox markers (`CostInbox` 345k, one per SimClockTick, plus a `FinancialEventProcessed` fact per tick) are never pruned                                                                                           | `cost-service` ledger                                                                                                                                                              | Unbounded growth, Kafka noise                                                                                                                                            |
-| L6 → [RC18](#rc18) (open)                                 | Gateway uses a fixed consumer group `api-gateway` with committed offsets: after a restart it replays the backlog to clients as if live. Stale group `api-gateway-ui-verification` sits about 450k messages behind | [api-gateway/src/kafka.ts:70](services/api-gateway/src/kafka.ts:70)                                                                                                                | Bursts of stale events into the UI after a restart. A live relay should use a per-instance group at `latest`, or no group                                                |
-| L7 → [RC19](#rc19) (open)                                 | Weather and incident events are produced directly, not through the outbox, so a DB write and its event aren't atomic. In `tick_ttr` the TTR update and the resolve are separate writes                            | [weather-service/kafka/producer.py](services/weather-service/kafka/producer.py), [incident-service/services/lifecycle.py:291](services/incident-service/services/lifecycle.py:291) | Self-healing in practice (observed a transient `active, ttr_remaining=0`), but breaks the "every state change ⇒ event" guarantee under crash                             |
-| L8 → [RC20](#rc20) (open)                                 | Mixed timestamp conventions: weather uses `…Z` (aware), most owners use naive ISO. The gateway mixes wall and sim clocks in one field                                                                             | weather `/current`, data-sources payload                                                                                                                                           | A recurring source of UI-side "wrong time" bugs (cf. commit `d77f0eb`)                                                                                                   |
+| L6 → [RC18](#rc18) (closed; historical evidence)                                 | Gateway uses a fixed consumer group `api-gateway` with committed offsets: after a restart it replays the backlog to clients as if live. Stale group `api-gateway-ui-verification` sits about 450k messages behind | [api-gateway/src/kafka.ts:70](services/api-gateway/src/kafka.ts:70)                                                                                                                | Bursts of stale events into the UI after a restart. A live relay should use a per-instance group at `latest`, or no group                                                |
+| L7 → [RC19](#rc19) (closed; historical evidence)                                 | Weather and incident events are produced directly, not through the outbox, so a DB write and its event aren't atomic. In `tick_ttr` the TTR update and the resolve are separate writes                            | [weather-service/kafka/producer.py](services/weather-service/kafka/producer.py), [incident-service/services/lifecycle.py:291](services/incident-service/services/lifecycle.py:291) | Self-healing in practice (observed a transient `active, ttr_remaining=0`), but breaks the "every state change ⇒ event" guarantee under crash                             |
+| L8 → [RC20](#rc20) (closed; historical evidence)                                 | Mixed timestamp conventions: weather uses `…Z` (aware), most owners use naive ISO. The gateway mixes wall and sim clocks in one field                                                                             | weather `/current`, data-sources payload                                                                                                                                           | A recurring source of UI-side "wrong time" bugs (cf. commit `d77f0eb`)                                                                                                   |
 | L9 ⚠️ (sizing raised; checkpoint/log capacity caveat remains) | Neo4j sizing: 512 MB page cache vs 5.7 GB store, 1 GB heap; tx-log retention `"2 days 2G"` while 11 GB is retained                                                                                                | neo4j container config                                                                                                                                                             | Amplifies RC1/RC2. Worth fixing only after them                                                                                                                          |
 
 ---
@@ -1244,17 +1251,15 @@ remaining order of work; see the [report](docs/validation/data-review-2026-11-17
    guards and acknowledgement/crash, late-input, BULK and replay checks pass.
 3. **RC1 — complete (2026-11-19):** terminal retention, diverted-flight
    disposition and restart/age-based regressions are green; see closure evidence.
-4. **RC17–RC20:** financial clock sanity, UI replay semantics, weather/incident
-   atomicity and UTC normalization. RC13 effective-settings reconciliation is
+4. **RC17 and RC20 — complete (2026-11-27):** financial clock acceptance and UTC
+   normalization pass transaction, integration and compatibility checks. [2026-11-27 evidence](docs/validation/rc17-rc20-2026-11-27/README.md).
+   RC18 and RC19 are closed with 2026-11-27 crash/replay evidence. RC13 effective-settings reconciliation is
    complete (2026-11-20); see its built-image closure evidence.
 5. **RC15 — complete (2026-11-23):** mandatory built-image gates, real startup/repository
    and ACK/crash/BULK coverage pass without application workarounds.
 6. **RC14 — complete (2026-11-20):** coherent original-airport rollout, explicit
    legacy disposition, arrival/transfer/pickup, outage recovery and day-boundary
-   restart checks pass. The original operator profile is restored. Close
-   remaining RC17-RC20 findings against their
-   individual evidence and closure criteria, or explicitly record accepted
-   exclusions as remaining risks rather than “fixed”.
+   restart checks pass. The original operator profile is restored. RC17 and RC20 closure evidence is recorded above.
 
 ## 6. Reproducing the measurements
 

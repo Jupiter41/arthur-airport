@@ -5,7 +5,7 @@ Sources: Eurocontrol Standard Inputs, EU Regulation 261/2004, ACI Airport Charge
 """
 
 from collections import defaultdict, deque
-from datetime import datetime
+from _common.sim_time import parse_sim_time
 from uuid import uuid4
 
 import structlog
@@ -334,8 +334,8 @@ async def on_flight_status_changed(payload: dict, sim_time: str, sim_day: int, r
         start = _gate_windows().pop(flight_id, None)
         if start:
             try:
-                start_dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
-                end_dt = datetime.fromisoformat(sim_time.replace("Z", "+00:00"))
+                start_dt = parse_sim_time(start)
+                end_dt = parse_sim_time(sim_time)
                 delta_min = max(0, int((end_dt - start_dt).total_seconds() // 60))
             except (ValueError, AttributeError):
                 delta_min = 0
@@ -607,7 +607,7 @@ async def on_clock_tick(payload: dict, sim_time: str, sim_day: int, rates: dict)
 
     # Staffing costs — once per simulated hour
     try:
-        st = datetime.fromisoformat(sim_time.replace("Z", "+00:00"))
+        st = parse_sim_time(sim_time)
         current_hour = st.hour
     except (ValueError, AttributeError):
         current_hour = -1

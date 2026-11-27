@@ -44,6 +44,13 @@ async def main():
     await ledger.initialize()
     event = args['event']
     fid = event['payload']['flight_id']
+    # Domain inputs are billed only after their owner clock has been consumed.
+    if event['event_type'] != 'SimClockTick':
+        await consumer.process_envelope({
+            'event_id': 'financial-fixture-clock:' + event['sim_time'],
+            'event_type': 'SimClockTick', 'sim_time': event['sim_time'],
+            'payload': {'day_of_sim': event['payload'].get('day_of_sim', 1)},
+        })
     async with db.get_driver().session() as session:
         result = await session.run(
             "MERGE (f:Flight {id: $id}) ON CREATE SET f.direction = 'departure', "

@@ -20,6 +20,7 @@ service can rebuild state on restart.
 """
 
 from __future__ import annotations
+from _common.sim_time import parse_sim_time
 
 import asyncio
 import logging
@@ -336,7 +337,7 @@ def _evaluate_sla(a: _Assignment) -> bool:
     if not a.scheduled_dep_iso or a.arrived_at_gate_at is None:
         return False
     try:
-        sched = datetime.fromisoformat(a.scheduled_dep_iso).replace(tzinfo=None)
+        sched = parse_sim_time(a.scheduled_dep_iso)
     except (TypeError, ValueError):
         return False
     deadline = sched - timedelta(minutes=_boarding_cutoff_min)

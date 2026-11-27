@@ -11,7 +11,7 @@
 
 Kafka startup registers lifecycle listeners before connecting. Connect, subscribe
 and run failures disconnect the failed consumer and schedule one replacement;
-non-restarting runtime crashes use the same path. Group join establishes readiness,
+runtime crashes use the same path with a new group at latest and automatic commits disabled. Group join establishes readiness,
 heartbeats maintain freshness during a paused simulation, and shutdown cancels
 pending retries. Preserve the recovery tests in `src/kafka.test.ts`.
 

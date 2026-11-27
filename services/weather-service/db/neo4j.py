@@ -4,14 +4,18 @@ import logging
 from datetime import datetime
 
 from _common import neo4j_client
+from _common.transaction_scope import TransactionDriver, current
 
 logger = logging.getLogger(__name__)
 
 CONSTRAINTS = [
+    "CREATE CONSTRAINT weatherruntime_id IF NOT EXISTS FOR (n:WeatherRuntime) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT weatheroutbox_id IF NOT EXISTS FOR (n:WeatherOutbox) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT weather_state_id IF NOT EXISTS FOR (w:WeatherState) REQUIRE w.id IS UNIQUE",
 ]
 
 INDEXES = [
+    "CREATE INDEX weather_delivery IF NOT EXISTS FOR (n:WeatherOutbox) ON (n.revision, n.position)",
     "CREATE INDEX weather_state_timestamp IF NOT EXISTS FOR (w:WeatherState) ON (w.timestamp)",
     "CREATE INDEX weather_state_category IF NOT EXISTS FOR (w:WeatherState) ON (w.category)",
 ]
@@ -26,7 +30,8 @@ async def close_neo4j() -> None:
 
 
 def get_driver():
-    return neo4j_client.get_driver()
+    scope = current.get()
+    return TransactionDriver(scope) if scope else neo4j_client.get_driver()
 
 
 async def check_neo4j() -> bool:
@@ -119,7 +124,7 @@ async def persist_weather_state(
     RETURN w.id AS id
     """
     async with driver.session() as session:
-        await session.run(
+        result = await session.run(
             query,
             id=weather_id,
             timestamp=sim_time.isoformat(),
@@ -138,6 +143,8 @@ async def persist_weather_state(
             recommended_arrival_rate=recommended_arrival_rate,
             recommended_departure_rate=recommended_departure_rate,
         )
+        if not await result.single():
+            raise RuntimeError("Weather observation requires an Airport")
     logger.info("Persisted WeatherState %s (%s) at %s", weather_id, category, sim_time)
 
 

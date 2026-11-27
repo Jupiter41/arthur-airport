@@ -44,7 +44,7 @@ class Result:
 class Driver:
     def __init__(self):
         self.db = {"document": None, "revision": 0, "inbox": set(),
-                   "cost": [], "carbon": [], "outbox": {}}
+                   "cost": [], "carbon": [], "outbox": {}, "pending": {}}
         self.fail_once = None
         self.lose_commit_ack = False
 
@@ -82,6 +82,17 @@ class Tx:
             self.driver.fail_once = None
             raise RuntimeError("Injected storage failure")
         db = self.db
+        if "MATCH (p:CostPendingInput) " in query:
+            return Result(list(db["pending"].values())[:500])
+        if "MATCH (p:CostPendingInput {id:$id}) RETURN" in query:
+            return Result([{"id": params["id"]}] if params["id"] in db["pending"] else [])
+        if "MERGE (p:CostPendingInput" in query:
+            db["pending"][params["id"]] = dict(params)
+            db["outbox"][params["fact_id"]] = {"document": params["fact"]}
+            return Result()
+        if "MATCH (p:CostPendingInput {id:$id}) DELETE p" in query:
+            db["pending"].pop(params["id"], None)
+            return Result()
         if "MERGE (s:CostRuntime" in query:
             db["revision"] += 1
             return Result([{"document": db["document"], "revision": db["revision"]}])
@@ -122,6 +133,13 @@ def cost_ctx(monkeypatch):
     carbon = importlib.import_module("services.carbon_tracker")
     db = importlib.import_module("db.neo4j")
     driver = Driver()
+    initial_rates = consumer.ledger.load_default_rates()
+    driver.db["document"] = json.dumps({
+        "sim_day": 1, "clock_date": "2026-01-01T12:30:00",
+        "gate_starts": {}, "last_staffing_hour": None, "days": {},
+        "rates": initial_rates, "rates_version": consumer.ledger.rates_version(initial_rates),
+        "accounting_policy": consumer.ledger.ACCOUNTING_POLICY,
+    })
     monkeypatch.setattr(db, "get_driver", lambda: driver)
     flight = {"id": "synthetic-flight", "aircraft_type": "A320", "pax_count": 100,
               "direction": "departure", "flight_number": "ZZ001", "distance_km": 1200}
@@ -228,6 +246,7 @@ def test_broker_failure_retains_outbox_and_retries_identical_event_ids(cost_ctx,
 
 def test_initial_checkpoint_preserves_legacy_ledger_and_eu261_exposure(cost_ctx):
     consumer, engine, carbon, driver = cost_ctx
+    driver.db["document"] = None
     driver.db["cost"] = [{"record": {"sim_day": 3, "category": "eu261_compensation",
                                      "is_revenue": False, "amount_eur": 500, "sim_time": "2026-01-03T12:00:00Z"}}]
     driver.db["carbon"] = [{"record": {"sim_day": 3, "source": "terminal", "co2_kg": 8,
@@ -480,6 +499,9 @@ def test_evicted_days_rebuild_from_ledger_without_losing_or_doubling_charges(cos
         asyncio.run(select_day(day))
     assert "1" not in json.loads(driver.db["document"])["days"]
     if mode == "rewind":
+        state = json.loads(driver.db["document"])
+        state["clock_date"] = "2026-01-01T11:00:00"
+        driver.db["document"] = json.dumps(state)
         asyncio.run(select_day(1))
     elif mode == "restart":
         state = json.loads(driver.db["document"])
@@ -490,6 +512,9 @@ def test_evicted_days_rebuild_from_ledger_without_losing_or_doubling_charges(cos
     else:
         late = departed("synthetic-late-after-eviction")
         asyncio.run(consumer.process_envelope(late))
+        state = json.loads(driver.db["document"])
+        state["clock_date"] = "2026-01-01T11:00:00"
+        driver.db["document"] = json.dumps(state)
         asyncio.run(select_day(1))
     multiplier = 2 if mode == "late" else 1
     assert engine.get_running_totals()["airline_cost_eur"] == original_cost * multiplier
@@ -524,3 +549,92 @@ def test_mixed_checkpoint_migrates_all_cached_days_once_atomically(cost_ctx, rol
     assert driver.db["cost"] == original_records
     facts = [json.loads(row["document"]) for row in driver.db["outbox"].values()]
     assert sum(fact["event_type"] == "FinancialAccountingUpdated" for fact in facts) == 1
+
+
+@pytest.mark.parametrize("at", ["2030-01-01T12:00:00Z", "2025-12-31T23:59:59Z"])
+def test_clock_policy_rejects_foreign_epoch_or_far_future_before_financial_acceptance(cost_ctx, at):
+    consumer, _, _, driver = cost_ctx
+    before = deepcopy(driver.db)
+    fact = dict(departed(), sim_time=at)
+    with pytest.raises(ValueError, match="Financial input"):
+        asyncio.run(consumer.process_envelope(fact))
+    assert driver.db == before
+
+
+def test_future_fact_waits_for_consumed_clock_and_survives_restart(cost_ctx):
+    consumer, engine, _, driver = cost_ctx
+    fact = dict(departed(), sim_time="2026-01-01T12:31:00Z")
+    assert asyncio.run(consumer.process_envelope(fact)) is False
+    assert fact["event_id"] not in driver.db["inbox"]
+    assert not driver.db["cost"]
+    assert len(driver.db["pending"]) == 1
+    staged = deepcopy(driver.db["outbox"])
+    asyncio.run(consumer.drain_pending())
+    assert len(driver.db["pending"]) == 1
+    assert asyncio.run(consumer.process_envelope(fact)) is False
+    assert driver.db["outbox"] == staged
+    asyncio.run(consumer.ledger.initialize())
+    asyncio.run(consumer.process_envelope({"event_id": "recovery-clock", "event_type": "SimClockTick",
+        "sim_time": "2026-01-01T14:31:00+02:00", "payload": {"day_of_sim": 1}}))
+    asyncio.run(consumer.drain_pending())
+    assert not driver.db["pending"]
+    assert fact["event_id"] in driver.db["inbox"]
+    saved = engine.get_running_totals()
+    assert saved["airline_cost_eur"] > 0
+    assert asyncio.run(consumer.process_envelope(fact)) is False
+    assert engine.get_running_totals() == saved
+
+
+def test_no_clock_defers_financial_effects_and_old_clock_cannot_rewind(cost_ctx):
+    consumer, _, _, driver = cost_ctx
+    state = json.loads(driver.db["document"])
+    state.pop("clock_date")
+    driver.db["document"] = json.dumps(state)
+    fact = departed()
+    assert asyncio.run(consumer.process_envelope(fact)) is False
+    assert not driver.db["cost"] and not driver.db["inbox"]
+    asyncio.run(consumer.process_envelope({"event_id": "first-clock", "event_type": "SimClockTick",
+        "sim_time": "2026-01-01T12:30:00Z", "payload": {"day_of_sim": 1}}))
+    asyncio.run(consumer.drain_pending())
+    assert not driver.db["pending"]
+    assert asyncio.run(consumer.process_envelope({"event_id": "stale-clock", "event_type": "SimClockTick",
+        "sim_time": "2026-01-01T12:00:00Z", "payload": {"day_of_sim": 1}})) is False
+    assert json.loads(driver.db["document"])["clock_date"] == "2026-01-01T12:30:00"
+
+
+def test_legacy_offset_checkpoint_uses_utc_date_for_late_billing(cost_ctx):
+    consumer, _, _, driver = cost_ctx
+    state = json.loads(driver.db["document"])
+    state["clock_date"] = "2026-01-02T00:30:00+02:00"
+    state["sim_day"] = 1
+    driver.db["document"] = json.dumps(state)
+    fact = departed("legacy-offset-billing")
+    fact["sim_time"] = "2026-01-01T22:00:00Z"
+    fact["payload"].pop("day_of_sim")
+    assert asyncio.run(consumer.process_envelope(fact))
+    assert {row["record"]["sim_day"] for row in driver.db["cost"]} == {1}
+
+
+def test_restart_drains_more_than_one_pending_batch_without_another_tick(cost_ctx):
+    consumer, _, _, driver = cost_ctx
+    for index in range(501):
+        fact = departed(f"queued-{index}")
+        driver.db["pending"][fact["event_id"]] = {
+            "document": json.dumps(fact), "source": None, "sim_time": fact["sim_time"],
+        }
+    asyncio.run(consumer.drain_pending())
+    assert not driver.db["pending"]
+    assert len(driver.db["inbox"]) == 501
+
+
+@pytest.mark.parametrize("stored", ["2026-01-01T11:30:00Z", "2026-01-01T13:30:00+02:00",
+                                   "2026-01-01T04:30:00-07:00"])
+def test_legacy_gate_window_and_new_normalized_fact_share_one_utc_instant(cost_ctx, stored):
+    consumer, _, _, driver = cost_ctx
+    state = json.loads(driver.db["document"])
+    state["gate_starts"]["synthetic-flight"] = stored
+    driver.db["document"] = json.dumps(state)
+    assert asyncio.run(consumer.process_envelope(departed()))
+    fees = [row["record"] for row in driver.db["cost"] if row["record"]["category"] == "gate_fee"]
+    assert len(fees) == 2
+    assert "60 min occupancy" in fees[0]["description"]

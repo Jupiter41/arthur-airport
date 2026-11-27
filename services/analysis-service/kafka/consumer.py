@@ -135,9 +135,9 @@ def evaluation_due(sim_time, last=None) -> bool:
 
 
 def _tick_time(tick: dict | None):
-    from datetime import datetime as _dt
+    from _common.sim_time import parse_sim_time
     try:
-        return _dt.fromisoformat(str(tick["sim_time"]).replace("Z", "")).replace(tzinfo=None)
+        return parse_sim_time(tick["sim_time"])
     except (TypeError, KeyError, ValueError):
         return None
 
